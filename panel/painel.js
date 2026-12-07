@@ -13,7 +13,9 @@
   const OUTROS = 'outros'
   const SEM_PASTA = '(sem pasta)'
 
-  const estado = { tipo: 'dia', deslocamento: 0, aba: 'resumo', relatorio: null, pomodoro: null, tarefas: [], cores: new Map() }
+  const estado = { tipo: 'dia', deslocamento: 0, aba: 'resumo', ferramenta: null, relatorio: null, pomodoro: null, tarefas: [], cores: new Map() }
+  const IAS = { claude: { nome: 'Claude Code', cor: '#e0a47e' }, codex: { nome: 'Codex', cor: '#67c7ac' }, gemini: { nome: 'Gemini CLI', cor: '#84b4f8' }, cursor: { nome: 'Cursor CLI', cor: '#c4a5ef' } }
+  const nomeIA = (nome) => IAS[nome]?.nome ?? nome
 
   // ---------- utilidades ----------
 
@@ -230,9 +232,36 @@
     $('kpis').replaceChildren(
       kpi(t('tempoAtivo'), fmtMin(tot.minutosAtivos), delta(tot.minutosAtivos, r.anterior.minutosAtivos), sparkline(serie('minutosAtivos'), C.acc)),
       kpi(t('foco'), fmtMin(tot.focoMin), el('span', {}, t('nPomodoros', tot.pomodoros, fmtNum(tot.pomodoros))), sparkline(serie('focoMin'), C.acc)),
-      kpi(t('custoEstimado'), fmtCusto(tot.custo), delta(tot.custo, r.anterior.custo), sparkline(serie('custo'), C.warn)),
+      kpi(t('custoEstimado'), tot.usosComPreco ? fmtCusto(tot.custo) : '—', tot.usosComPreco ? (tot.tokensSemPreco || tot.sessoesSemTokens ? t('estimativaParcial') : delta(tot.custo, r.anterior.custo)) : t('precoIndisponivel'), sparkline(serie('custo'), C.warn)),
       kpi(t('commits'), fmtNum(tot.commits), el('span', {}, repos ? t('nRepositorios', repos, fmtNum(repos)) : t('nenhum')), sparkline(serie('commits'), C.ok))
     )
+  }
+
+  function desenharIAs(r) {
+    const disponiveis = new Set([...r.ferramentasDisponiveis, ...(estado.ferramenta ? [estado.ferramenta] : [])])
+    $('filtroIA').replaceChildren(...[[null, t('todasIAs')], ...Object.keys(IAS).filter((f) => disponiveis.has(f)).map((f) => [f, nomeIA(f)])].map(([f, nome]) =>
+      el('button', { type: 'button', 'aria-pressed': String(estado.ferramenta === f), onclick: () => { estado.ferramenta = f; carregarRelatorio() } },
+        f ? el('i', { style: `background:${IAS[f].cor}`, 'aria-hidden': 'true' }) : null, nome)))
+    $('usoIA').replaceChildren(...(r.ferramentas.length ? r.ferramentas.map((a) =>
+      el('article', { class: 'ia-card' },
+        el('div', { class: 'ia-nome' }, el('i', { style: `background:${IAS[a.nome]?.cor ?? C.acc}`, 'aria-hidden': 'true' }), nomeIA(a.nome)),
+        el('strong', { class: 'num' }, a.sessoesSemTokens === a.sessoes && !a.tokens ? '—' : fmtTokens(a.tokens)),
+        el('small', {}, a.sessoesSemTokens === a.sessoes && !a.tokens ? t('tokensIndisponiveis') : a.sessoesSemTokens ? t('tokensParciais') : t('tokens')),
+        el('div', { class: 'ia-medidas' }, el('span', {}, t('tempoAtivo')), el('span', { class: 'num' }, fmtMin(a.minutosAtivos)), el('span', {}, t('sessoes')), el('span', { class: 'num' }, fmtNum(a.sessoes))),
+        el('footer', {}, a.custo === null ? t('precoIndisponivel') : fmtCusto(a.custo))
+      )) : [el('div', { class: 'vazio' }, t('nenhumaSessao'))]))
+    const avisos = []
+    if (r.totais.tokensSemPreco) avisos.push(t(r.totais.usosComPreco ? 'custoParcialNota' : 'semPrecoNota'))
+    if (r.totais.sessoesSemTokens) avisos.push(t('semTokensNota', fmtNum(r.totais.sessoesSemTokens)))
+    $('avisoUso').textContent = avisos.join(' ')
+    $('avisoUso').hidden = !avisos.length
+    $('projetosIA').replaceChildren(...(r.projetos.filter((p) => p.ferramentas.length).map((p) => el('div', { class: 'ia-projeto' },
+      el('b', {}, nomeProjeto(p.nome)),
+      el('div', {}, ...p.ferramentas.map((a) => el('span', {}, el('i', { style: `background:${IAS[a.nome]?.cor ?? C.acc}`, 'aria-hidden': 'true' }), nomeIA(a.nome), ' ', el('span', { class: 'num' }, !a.tokens && a.sessoesSemTokens ? '—' : fmtTokens(a.tokens)))))
+    ))))
+    const d = r.totais.tokensDetalhe
+    $('tokensDetalhe').replaceChildren(...[['entradaTokens', d.entrada], ['saidaTokens', d.saida], ['escritaCache', d.escritaCache], ['leituraCache', d.leituraCache]].map(([rotulo, valor]) =>
+      el('div', {}, el('span', {}, t(rotulo)), el('strong', { class: 'num' }, r.totais.tokens === 0 && r.totais.sessoesSemTokens ? '—' : fmtTokens(valor)))))
   }
 
   function desenharRosca(r) {
@@ -296,6 +325,16 @@
   }
 
   function desenharBarras(r) {
+    if ($('metrica').value === 'custo' && !r.totais.usosComPreco) {
+      $('barras').replaceChildren(el('div', { class: 'vazio' }, t('precoIndisponivel')))
+      $('dica').textContent = ''
+      return
+    }
+    if ($('metrica').value === 'tokens' && !r.totais.tokens && r.totais.sessoesSemTokens) {
+      $('barras').replaceChildren(el('div', { class: 'vazio' }, t('tokensIndisponiveis')))
+      $('dica').textContent = ''
+      return
+    }
     const metrica = $('metrica').value
     const m = METRICAS[metrica]
     const n = r.serie.length
@@ -378,8 +417,8 @@
       el(
         'span',
         { title: `${projeto}${sessao.branch ? ` · ${sessao.branch}` : ''}` },
-        el('span', { class: 'selo' }, sessao.ferramenta),
-        [projeto, sessao.branch, `${fmtHora(sessao.inicio)}–${fmtHora(sessao.fim)}`, sessao.custo ? fmtCusto(sessao.custo) : null].filter(Boolean).join(' · ')
+        el('span', { class: 'selo' }, nomeIA(sessao.ferramenta)),
+        [projeto, sessao.branch, `${fmtHora(sessao.inicio)}–${fmtHora(sessao.fim)}`, sessao.tokensDisponiveis ? t('nTokens', fmtTokens(sessao.tokens)) : t('tokensIndisponiveis'), sessao.custo !== null ? fmtCusto(sessao.custo) : null].filter(Boolean).join(' · ')
       )
     )
   }
@@ -400,7 +439,7 @@
               'div',
               {},
               el('i', { style: `background:${C.acc};opacity:${0.35 + 0.65 * (m.tokens / max)}` }),
-              el('b', {}, el('span', { class: 'selo' }, m.ferramenta), m.nome),
+              el('b', {}, el('span', { class: 'selo' }, nomeIA(m.ferramenta)), m.nome),
               el('em', { class: 'num' }, m.custo === null ? '—' : fmtCusto(m.custo)),
               el('span', { class: 'num' }, t('nTokens', fmtTokens(m.tokens)))
             )
@@ -489,6 +528,7 @@
     estado.cores = new Map()
     r.pilhas.projetos.forEach((nome, i) => estado.cores.set(nome, nome === OUTROS ? COR_OUTROS : CORES[i] ?? COR_OUTROS))
     desenharKpis(r)
+    desenharIAs(r)
     desenharRosca(r)
     desenharBarras(r)
     desenharUltimasSessoes(r)
@@ -503,7 +543,7 @@
     const meu = ++pedidoAtual
     if (!silencioso || !estado.relatorio) mostrarStatus(estado.relatorio ? t('atualizando') : t('lendo'))
     try {
-      const r = await pedir('relatorio.obter', { tipo: estado.tipo, deslocamento: estado.deslocamento })
+      const r = await pedir('relatorio.obter', { tipo: estado.tipo, deslocamento: estado.deslocamento, ferramenta: estado.ferramenta })
       if (meu !== pedidoAtual) return
       estado.relatorio = r
       mostrarStatus('')

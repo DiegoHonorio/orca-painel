@@ -9,7 +9,7 @@ import { nomeDoProjeto } from './coleta/projeto.ts'
 import type { Chat, Chats, EstadoChat } from './protocol.ts'
 import { LINUX, camposStat, listarPids } from './sistema/util.ts'
 
-type Agente = { workspaceId: string; terminalId: string | null; titulo: string | null; estado: EstadoChat; desde: number; visto: number }
+type Agente = { workspaceId: string; terminalId: string | null; titulo: string | null; estado: EstadoChat; desde: number; visto: number; resposta?: string | null }
 type Workspace = { id: string; kind: 'worktree' | 'folder'; name: string; path: string; branch: string | null }
 
 const AGENTES = /^(claude|codex|opencode|gemini|aider|cursor-agent|goose|amp|qwen|copilot)$/i
@@ -37,9 +37,43 @@ function pastasComAgente(): string[] | null {
   return pastas
 }
 
+/** Linhas que são moldura da TUI do agente (caixa do prompt, rodapé de atalhos), não resposta. */
+const SO_MOLDURA = /^[\s─━│┃╭╮╰╯┌┐└┘├┤┬┴┼═║╔╗╚╝▔▁▏▕▌▐█░▒▓\-_=~·•.*]*$/
+const RODAPE = /shortcuts|esc to|interrupt|bypass permissions|accept edits|auto-accept|context left|ctrl\+|shift\+tab|⏎|tokens? used|\? for /i
+const PROMPT = /^[│┃▌]?\s*(>|❯|›)\s*/
+
+/**
+ * O fim da última resposta do agente a partir do texto do terminal: o último parágrafo antes da
+ * caixa de entrada, sem moldura nem rodapé. Melhor esforço; null quando não acha texto.
+ */
+export function extrairResposta(linhas: string[]): string | null {
+  const limpas = linhas.map((l) => l.replace(/^\s*[│┃]\s?/, '').replace(/\s?[│┃]\s*$/, '').trimEnd())
+  const coletadas: string[] = []
+  for (let i = limpas.length - 1; i >= 0 && coletadas.length < 4; i--) {
+    const l = limpas[i]
+    const vazia = !l.trim()
+    if (vazia || SO_MOLDURA.test(l) || RODAPE.test(l) || PROMPT.test(l)) {
+      if (coletadas.length && vazia) break
+      continue
+    }
+    coletadas.unshift(l.trim().replace(/^[⏺●•✻✶✳◆◇▶►-]\s+/, ''))
+  }
+  const texto = coletadas.join(' ').replace(/\s+/g, ' ').trim()
+  if (!texto) return null
+  return texto.length > 240 ? `…${texto.slice(-239)}` : texto
+}
+
 const dentro = (pasta: string, raiz: string) => pasta === raiz || pasta.startsWith(raiz.endsWith(sep) ? raiz : raiz + sep)
 
-export function iniciarChats(orca: OrcaWorkerApi, opcoes: { avisar: (titulo: string, corpo?: string) => void; querAviso: () => Promise<boolean>; textos: () => { esperando: string; chatSemTitulo: string } }) {
+export type OpcoesChats = {
+  avisar: (titulo: string, corpo?: string) => void
+  querAviso: () => Promise<boolean>
+  /** Mostra (ou esconde, com 0) o contador de chats esperando na barra de status. */
+  contador: (esperando: number) => void
+  textos: () => { esperando: string; chatSemTitulo: string }
+}
+
+export function iniciarChats(orca: OrcaWorkerApi, opcoes: OpcoesChats) {
   const agentes = new Map<string, Agente>()
   let workspaces: Workspace[] = []
   let lidoEm = 0
@@ -73,6 +107,29 @@ export function iniciarChats(orca: OrcaWorkerApi, opcoes: { avisar: (titulo: str
     return workspaces
   }
 
+  /** Lê o fim da resposta no terminal do agente; espera um instante para a TUI terminar de desenhar. */
+  const lerResposta = async (a: Agente): Promise<string | null> => {
+    if (!a.terminalId || !orca.host.has('terminal.read')) return null
+    await new Promise((r) => setTimeout(r, 700))
+    try {
+      const { lines } = await orca.host.call('terminal.read', { terminalId: a.terminalId, maxLines: 80 })
+      return extrairResposta(lines)
+    } catch {
+      return null
+    }
+  }
+
+  let ultimoContador = -1
+  /** Atualiza o contador da barra; sem `total`, conta pelos eventos (a lista completa corrige depois). */
+  const contar = (total?: number) => {
+    let n = total ?? 0
+    if (total === undefined) for (const a of agentes.values()) if (a.estado === 'esperando') n++
+    if (n !== ultimoContador) {
+      ultimoContador = n
+      opcoes.contador(n)
+    }
+  }
+
   orca.events.on('agent.status.changed', async (p: PluginEvents['agent.status.changed']) => {
     if (!p.workspaceId) return
     const bruto = p.mainAgent?.state ?? p.state
@@ -84,15 +141,22 @@ export function iniciarChats(orca: OrcaWorkerApi, opcoes: { avisar: (titulo: str
       titulo: p.title || antes?.titulo || null,
       estado,
       desde: antes?.estado === estado ? antes.desde : (p.mainAgent?.stateStartedAt ?? p.receivedAt ?? Date.now()),
-      visto: Date.now()
+      visto: Date.now(),
+      resposta: antes?.estado === estado ? antes.resposta : null
     }
     agentes.set(p.paneKey, agente)
     gravar()
     avisarPanel()
-    if (estado === 'esperando' && antes && antes.estado === 'trabalhando' && (await opcoes.querAviso())) {
+    contar()
+    if (estado !== 'esperando' || antes?.estado === 'esperando') return
+    agente.resposta = await lerResposta(agente)
+    if (agentes.get(p.paneKey) !== agente) return
+    gravar()
+    avisarPanel()
+    if (antes && antes.estado === 'trabalhando' && (await opcoes.querAviso())) {
       const ws = (await lerWorkspaces()).find((w) => w.id === p.workspaceId)
       const tx = opcoes.textos()
-      opcoes.avisar(`${tx.esperando}: ${ws ? nomeDoProjeto(ws.path) : ''}`.trim(), agente.titulo ?? tx.chatSemTitulo)
+      opcoes.avisar(`${tx.esperando}: ${ws ? nomeDoProjeto(ws.path) : ''}`.trim(), agente.resposta ?? agente.titulo ?? tx.chatSemTitulo)
     }
   })
 
@@ -101,6 +165,7 @@ export function iniciarChats(orca: OrcaWorkerApi, opcoes: { avisar: (titulo: str
     lidoEm = 0
     gravar()
     avisarPanel()
+    contar()
   })
 
   orca.events.on('workspace.created', () => {
@@ -127,7 +192,7 @@ export function iniciarChats(orca: OrcaWorkerApi, opcoes: { avisar: (titulo: str
       const ws = porId.get(a.workspaceId)
       if (!ws) continue
       usados.set(ws.id, (usados.get(ws.id) ?? 0) + 1)
-      chats.push({ id: k, workspaceId: ws.id, titulo: a.titulo, estado: a.estado, desde: a.desde })
+      chats.push({ id: k, workspaceId: ws.id, terminalId: a.terminalId, titulo: a.titulo, estado: a.estado, desde: a.desde, resposta: a.estado === 'esperando' ? (a.resposta ?? null) : null })
     }
     // processos de agente em pastas de onde o worker ainda não ouviu nenhum evento
     if (pastas) {
@@ -139,9 +204,10 @@ export function iniciarChats(orca: OrcaWorkerApi, opcoes: { avisar: (titulo: str
       }
       for (const [id, n] of sobra) {
         if (usados.has(id)) continue
-        for (let i = 0; i < n; i++) chats.push({ id: `proc:${id}:${i}`, workspaceId: id, titulo: null, estado: 'aberto', desde: null })
+        for (let i = 0; i < n; i++) chats.push({ id: `proc:${id}:${i}`, workspaceId: id, terminalId: null, titulo: null, estado: 'aberto', desde: null, resposta: null })
       }
     }
+    contar(chats.filter((c) => c.estado === 'esperando').length)
     const ids = new Set(chats.map((c) => c.workspaceId))
     const pastaDe = (w: Workspace) => (w.kind === 'folder' ? w.name : nomeDoProjeto(w.path))
     const comChat = lista.filter((w) => ids.has(w.id))
@@ -154,9 +220,44 @@ export function iniciarChats(orca: OrcaWorkerApi, opcoes: { avisar: (titulo: str
     }
   }
 
-  orca.panels.handle('chats.obter', obter)
-  orca.panels.handle('chats.abrir', async ({ workspaceId }) => {
+  /** Vai ao terminal do chat; sem terminal conhecido (ou num Orca antigo), abre o workspace. */
+  const irPara = async (workspaceId: string, terminalId?: string | null) => {
+    if (terminalId && orca.host.has('terminal.focus')) {
+      try {
+        const { focused } = await orca.host.call('terminal.focus', { terminalId })
+        if (focused) return
+      } catch {
+        // terminal fechado: cai para o workspace
+      }
+    }
     await orca.host.call('workspace.open', { workspaceId })
+  }
+
+  // Próximo chat esperando: do que espera há mais tempo ao mais novo, em rodízio a cada chamada.
+  let ultimoIdo: string | null = null
+  const irParaProximo = async () => {
+    const { chats } = await obter()
+    const fila = chats.filter((c) => c.estado === 'esperando').sort((a, b) => (a.desde ?? 0) - (b.desde ?? 0))
+    if (!fila.length) return
+    const i = fila.findIndex((c) => c.id === ultimoIdo)
+    const alvo = fila[(i + 1) % fila.length]
+    ultimoIdo = alvo.id
+    await irPara(alvo.workspaceId, alvo.terminalId)
+  }
+
+  // Com chat esperando, confere de tempos em tempos se ele ainda existe, para o contador da barra não mentir.
+  const conferir = setInterval(() => {
+    if (ultimoContador > 0) void obter().catch(() => undefined)
+  }, 30_000)
+
+  orca.panels.handle('chats.obter', obter)
+  orca.panels.handle('chats.abrir', async ({ workspaceId, terminalId }) => {
+    await irPara(workspaceId, terminalId)
     return { ok: true }
   })
+
+  // contador inicial, com o que ficou salvo da última vez
+  setTimeout(() => void obter().catch(() => contar()), 3000)
+
+  return { irParaProximo, parar: () => clearInterval(conferir) }
 }

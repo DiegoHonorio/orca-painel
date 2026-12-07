@@ -42,6 +42,8 @@
       </div>
     </nav>
 
+    <div class="ia-filtros" id="filtroIA" role="group" data-i18n-aria-label="filtrarIA"></div>
+
     <nav class="abas" role="tablist">
       <button data-aba="resumo" class="on"><span data-i18n="resumo">Summary</span></button>
       <button data-aba="sessoes"><span data-i18n="sessoes">Sessions</span> <span class="n" id="nSessoes"></span></button>
@@ -54,6 +56,22 @@
 
       <section data-painel="resumo">
         <div class="kpis" id="kpis"></div>
+
+        <div class="bloco">
+          <div class="cab"><h3 data-i18n="usoPorIA"></h3><small data-i18n="noPeriodo"></small></div>
+          <div class="ia-cards" id="usoIA"></div>
+        </div>
+        <p class="aviso-uso" id="avisoUso" hidden></p>
+
+        <div class="bloco">
+          <div class="cab"><h3 data-i18n="participacaoProjeto"></h3><small data-i18n="tokensPorIA"></small></div>
+          <div id="projetosIA"></div>
+        </div>
+
+        <details class="tokens-detalhe">
+          <summary data-i18n="tokensDetalhados"></summary>
+          <div class="tokens-grade" id="tokensDetalhe"></div>
+        </details>
 
         <div class="bloco">
           <div class="cab"><h3 data-i18n="ondeFoiTempo"></h3><small data-i18n="tempoAtivoMin"></small></div>

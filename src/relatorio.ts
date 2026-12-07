@@ -1,6 +1,6 @@
 // Monta o relatório de um período (dia, semana ou mês) a partir dos dados coletados.
 import type { Commit } from './coleta/git.ts'
-import type { RegistroUso, Sessao } from './coleta/leitor.ts'
+import type { Ferramenta, RegistroUso, Sessao } from './coleta/leitor.ts'
 import { custoEstimado } from './coleta/precos.ts'
 import type { Pomodoro, Relatorio, Tarefa, TipoPeriodo } from './protocol.ts'
 
@@ -75,6 +75,7 @@ function indiceBalde(baldes: { inicio: number }[], t: number): number {
 }
 
 type Entrada = {
+  ferramenta?: Ferramenta | null
   periodo: Periodo
   usos: RegistroUso[]
   sessoes: Sessao[]
@@ -101,19 +102,35 @@ function totaisSimples(usos: RegistroUso[], sessoes: Sessao[], p: Periodo) {
 }
 
 function custoDe(r: RegistroUso): number | null {
+  // O preço Anthropic direto não representa o intermediário usado por outro agente.
+  if (r.f !== 'claude') return null
   return custoEstimado(r.m, { entrada: r.u[0], saida: r.u[1], escritaCache5m: r.u[2], escritaCache1h: r.u[3], leituraCache: r.u[4] })
 }
 
 export function montarRelatorio(e: Entrada): Relatorio {
   const { periodo: p } = e
   const dentro = (t: number) => t >= p.inicio && t < p.fim
+  const ferramenta = ['claude', 'codex', 'gemini', 'cursor'].includes(e.ferramenta ?? '') ? e.ferramenta! : null
+  const usos = e.usos.filter((r) => !ferramenta || r.f === ferramenta)
+  const sessoesEntrada = e.sessoes.filter((s) => !ferramenta || s.f === ferramenta)
+  const ferramentasDisponiveis = [...new Set([
+    ...e.usos.filter((r) => dentro(r.t)).map((r) => r.f),
+    ...e.sessoes.filter((s) => s.ts.some(dentro)).map((s) => s.f)
+  ])].sort()
   const serie = p.baldes.map((b) => ({ inicio: b.inicio, rotulo: b.rotulo, tokens: 0, custo: 0, minutosAtivos: 0, focoMin: 0, commits: 0 }))
-  const projetos = new Map<string, { nome: string; tokens: number; custo: number; ts: number[]; sessoes: Set<string>; commits: number }>()
+  const projetos = new Map<string, { nome: string; tokens: number; custo: number; ts: number[]; sessoes: Set<string>; commits: number; ferramentas: Map<Ferramenta, { nome: Ferramenta; tokens: number; sessoesSemTokens: number }> }>()
   const modelos = new Map<string, { nome: string; ferramenta: string; tokens: number; custo: number | null }>()
-  const porSessao = new Map<string, { tokens: number; custo: number }>()
+  const porSessao = new Map<string, { tokens: number; custo: number | null }>()
+  const porFerramenta = new Map<Ferramenta, { nome: Ferramenta; tokens: number; custo: number | null; ts: number[]; sessoes: number; sessoesSemTokens: number }>()
+  const agente = (nome: Ferramenta) => {
+    let a = porFerramenta.get(nome)
+    if (!a) { a = { nome, tokens: 0, custo: null, ts: [], sessoes: 0, sessoesSemTokens: 0 }; porFerramenta.set(nome, a) }
+    return a
+  }
   const tokens = { entrada: 0, saida: 0, escritaCache: 0, leituraCache: 0 }
   let custoTotal = 0
   let semPreco = 0
+  let usosComPreco = 0
   // por projeto e por balde, para as barras empilhadas
   const custoPB = new Map<string, number[]>()
   const tsPB = new Map<string, number[][]>()
@@ -129,13 +146,13 @@ export function montarRelatorio(e: Entrada): Relatorio {
   const projeto = (nome: string) => {
     let pr = projetos.get(nome)
     if (!pr) {
-      pr = { nome, tokens: 0, custo: 0, ts: [], sessoes: new Set(), commits: 0 }
+      pr = { nome, tokens: 0, custo: 0, ts: [], sessoes: new Set(), commits: 0, ferramentas: new Map() }
       projetos.set(nome, pr)
     }
     return pr
   }
 
-  for (const r of e.usos) {
+  for (const r of usos) {
     if (!dentro(r.t)) continue
     const total = somaTokens(r.u)
     const custo = custoDe(r)
@@ -144,7 +161,10 @@ export function montarRelatorio(e: Entrada): Relatorio {
     tokens.escritaCache += r.u[2] + r.u[3]
     tokens.leituraCache += r.u[4]
     if (custo === null) semPreco += total
-    else custoTotal += custo
+    else { custoTotal += custo; usosComPreco++ }
+    const a = agente(r.f)
+    a.tokens += total
+    if (custo !== null) a.custo = (a.custo ?? 0) + custo
     const ib = indiceBalde(p.baldes, r.t)
     const b = serie[ib]
     linhaPB(custoPB, r.p, () => 0)[ib] += custo ?? 0
@@ -153,26 +173,38 @@ export function montarRelatorio(e: Entrada): Relatorio {
     const pr = projeto(r.p)
     pr.tokens += total
     pr.custo += custo ?? 0
-    const mod = modelos.get(r.m) ?? { nome: r.m, ferramenta: r.f, tokens: 0, custo: custo === null ? null : 0 }
+    const pf = pr.ferramentas.get(r.f) ?? { nome: r.f, tokens: 0, sessoesSemTokens: 0 }
+    pf.tokens += total
+    pr.ferramentas.set(r.f, pf)
+    const chaveModelo = `${r.f}:${r.m}`
+    const mod = modelos.get(chaveModelo) ?? { nome: r.m, ferramenta: r.f, tokens: 0, custo: custo === null ? null : 0 }
     mod.tokens += total
     if (custo !== null) mod.custo = (mod.custo ?? 0) + custo
-    modelos.set(r.m, mod)
-    const s = porSessao.get(r.s) ?? { tokens: 0, custo: 0 }
+    modelos.set(chaveModelo, mod)
+    const chave = `${r.f}:${r.s}`
+    const s = porSessao.get(chave) ?? { tokens: 0, custo: null }
     s.tokens += total
-    s.custo += custo ?? 0
-    porSessao.set(r.s, s)
+    if (custo !== null) s.custo = (s.custo ?? 0) + custo
+    porSessao.set(chave, s)
   }
 
   const todosTs: number[] = []
   const sessoes: Relatorio['sessoes'] = []
-  for (const s of e.sessoes) {
+  for (const s of sessoesEntrada) {
     const ts = s.ts.filter(dentro)
-    const uso = porSessao.get(s.id)
+    const uso = porSessao.get(`${s.f}:${s.id}`)
     if (!ts.length && !uso) continue
     todosTs.push(...ts)
+    const a = agente(s.f)
+    a.ts.push(...ts)
+    a.sessoes++
+    if (s.tokensDisponiveis === false && !uso) a.sessoesSemTokens++
     const pr = projeto(s.p)
     pr.ts.push(...ts)
-    pr.sessoes.add(s.id)
+    pr.sessoes.add(`${s.f}:${s.id}`)
+    const pf = pr.ferramentas.get(s.f) ?? { nome: s.f, tokens: 0, sessoesSemTokens: 0 }
+    if (s.tokensDisponiveis === false && !uso) pf.sessoesSemTokens++
+    pr.ferramentas.set(s.f, pf)
     const linhaTs = linhaPB(tsPB, s.p, () => [] as number[])
     for (const t of ts) linhaTs[indiceBalde(p.baldes, t)].push(t)
     const ordenados = [...ts].sort((a, b) => a - b)
@@ -186,7 +218,8 @@ export function montarRelatorio(e: Entrada): Relatorio {
       fim: ordenados[ordenados.length - 1] ?? p.inicio,
       minutos: minutosAtivos(ts),
       tokens: uso?.tokens ?? 0,
-      custo: uso?.custo ?? 0
+      tokensDisponiveis: s.tokensDisponiveis !== false || !!uso,
+      custo: uso?.custo ?? null
     })
   }
   // tempo ativo real (sem contar duas vezes agentes em paralelo), por balde
@@ -215,7 +248,7 @@ export function montarRelatorio(e: Entrada): Relatorio {
   }
 
   const tarefasConcluidas = e.tarefas.filter((t) => t.feitaEm && dentro(t.feitaEm))
-  const ant = totaisSimples(e.anterior.usos, e.anterior.sessoes, e.anterior.periodo)
+  const ant = totaisSimples(e.anterior.usos.filter((r) => !ferramenta || r.f === ferramenta), e.anterior.sessoes.filter((s) => !ferramenta || s.f === ferramenta), e.anterior.periodo)
   const totalTokens = tokens.entrada + tokens.saida + tokens.escritaCache + tokens.leituraCache
   const listaProjetos = [...projetos.values()]
     .map((pr) => ({
@@ -224,7 +257,8 @@ export function montarRelatorio(e: Entrada): Relatorio {
       custo: pr.custo,
       minutosAtivos: minutosAtivos(pr.ts),
       sessoes: pr.sessoes.size,
-      commits: pr.commits
+      commits: pr.commits,
+      ferramentas: [...pr.ferramentas.values()]
     }))
     .sort((a, b) => b.minutosAtivos - a.minutosAtivos || b.custo - a.custo || b.commits - a.commits)
 
@@ -247,6 +281,9 @@ export function montarRelatorio(e: Entrada): Relatorio {
   const agora = Date.now()
 
   return {
+    ferramenta,
+    ferramentasDisponiveis,
+    ferramentas: [...porFerramenta.values()].map(({ ts, ...a }) => ({ ...a, minutosAtivos: minutosAtivos(ts) })).sort((a, b) => b.tokens - a.tokens || b.sessoes - a.sessoes),
     periodo: { tipo: p.tipo, rotulo: p.rotulo, inicio: p.inicio, fim: p.fim },
     geradoEm: Date.now(),
     totais: {
@@ -254,6 +291,8 @@ export function montarRelatorio(e: Entrada): Relatorio {
       tokensDetalhe: tokens,
       custo: custoTotal,
       tokensSemPreco: semPreco,
+      usosComPreco,
+      sessoesSemTokens: sessoes.filter((s) => !s.tokensDisponiveis).length,
       minutosAtivos: minutosAtivos(todosTs),
       sessoes: sessoes.length,
       commits: e.commits.filter((c) => dentro(c.t)).length,

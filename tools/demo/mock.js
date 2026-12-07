@@ -30,6 +30,8 @@
       { nome: 'chrome', processos: 38, cpu: 3.2, mem: 4.8 * GB, agente: false },
       { nome: 'postgres', processos: 9, cpu: 1.1, mem: 640 * MB, agente: false },
       { nome: 'codex', processos: 1, cpu: 0.9, mem: 610 * MB, agente: true },
+      { nome: 'gemini', processos: 1, cpu: 0.6, mem: 420 * MB, agente: true },
+      { nome: 'cursor-agent', processos: 1, cpu: 0.4, mem: 530 * MB, agente: true },
       { nome: 'slack', processos: 6, cpu: 0.6, mem: 1.1 * GB, agente: false }
     ],
     gpus: [
@@ -48,7 +50,8 @@
   const respostas = {
     'sistema.obter': sistema,
     'sistema.faixa': () => ({ rede: { rx: 1.4 * MB, tx: 212 * 1024 }, bateria: { pct: 78, carregando: false, cheia: false, minutos: 192 } }),
-    'relatorio.obter': (e) => window.demoRelatorio(e.tipo),
+    'relatorio.obter': (e) => window.demoRelatorio(e.tipo, e.ferramenta, e.deslocamento),
+    'chats.obter': () => ({ workspaces: [], chats: [], podeAbrir: false, semChat: 0 }),
     'pomodoro.obter': () => estados[pomo],
     'pomodoro.acao': () => estados[pomo],
     'idioma.sincronizar': () => ({ idioma: lang }),
@@ -79,6 +82,17 @@
         sel.value = metrica
         sel.dispatchEvent(new Event('change'))
       }
+      const ferramenta = q.get('ia')
+      if (ferramenta) setTimeout(() => {
+        const nomes = { claude: 'Claude Code', codex: 'Codex', gemini: 'Gemini CLI', cursor: 'Cursor CLI' }
+        const botao = [...document.querySelectorAll('#filtroIA button')].find((b) => b.textContent === nomes[ferramenta])
+        botao?.click()
+      }, 100)
+      const ancora = q.get('ancora')
+      if (ancora && ['usoIA', 'kpis'].includes(ancora)) setTimeout(() => {
+        const alvo = document.getElementById(ancora)
+        if (alvo) window.scrollTo(0, alvo.getBoundingClientRect().top + window.scrollY - 60)
+      }, 250)
     }, 50)
   })
 })()

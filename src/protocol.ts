@@ -1,4 +1,5 @@
 // Contrato entre o painel (panel/painel.js) e o worker (src/worker.ts).
+import type { Ferramenta } from './coleta/leitor.ts'
 
 export type TipoPeriodo = 'dia' | 'semana' | 'mes'
 
@@ -22,6 +23,9 @@ export type EstadoPomodoro = {
 }
 
 export type Relatorio = {
+  ferramenta: Ferramenta | null
+  ferramentasDisponiveis: Ferramenta[]
+  ferramentas: { nome: Ferramenta; tokens: number; custo: number | null; minutosAtivos: number; sessoes: number; sessoesSemTokens: number }[]
   periodo: { tipo: TipoPeriodo; rotulo: string; inicio: number; fim: number }
   geradoEm: number
   totais: {
@@ -29,6 +33,8 @@ export type Relatorio = {
     tokensDetalhe: { entrada: number; saida: number; escritaCache: number; leituraCache: number }
     custo: number
     tokensSemPreco: number
+    sessoesSemTokens: number
+    usosComPreco: number
     minutosAtivos: number
     sessoes: number
     commits: number
@@ -42,7 +48,7 @@ export type Relatorio = {
   indiceAtual: number
   /** Tempo ativo e custo por projeto em cada barra: os 4 principais e "outros". */
   pilhas: { projetos: string[]; minutos: number[][]; custo: number[][] }
-  projetos: { nome: string; tokens: number; custo: number; minutosAtivos: number; sessoes: number; commits: number }[]
+  projetos: { nome: string; tokens: number; custo: number; minutosAtivos: number; sessoes: number; commits: number; ferramentas: { nome: Ferramenta; tokens: number; sessoesSemTokens: number }[] }[]
   modelos: { nome: string; ferramenta: string; tokens: number; custo: number | null }[]
   sessoes: {
     id: string
@@ -54,7 +60,8 @@ export type Relatorio = {
     fim: number
     minutos: number
     tokens: number
-    custo: number
+    tokensDisponiveis: boolean
+    custo: number | null
   }[]
   commits: { repo: string; hash: string; t: number; msg: string; branch: string }[]
   tarefasConcluidas: { texto: string; feitaEm: number }[]
@@ -100,7 +107,17 @@ export type Sistema = SistemaMaquina & {
 
 /** "aberto": há um processo de agente na pasta, mas o Orca ainda não informou o estado. */
 export type EstadoChat = 'esperando' | 'trabalhando' | 'concluido' | 'aberto'
-export type Chat = { id: string; workspaceId: string; titulo: string | null; estado: EstadoChat; desde: number | null }
+export type Chat = {
+  id: string
+  workspaceId: string
+  /** Terminal do agente, para ir direto ao painel dele; null quando o Orca não informou. */
+  terminalId: string | null
+  titulo: string | null
+  estado: EstadoChat
+  desde: number | null
+  /** Fim da última resposta do agente, lido do terminal; só nos chats que esperam você. */
+  resposta: string | null
+}
 export type Chats = {
   /** Só os workspaces com chat; `pasta` é o repositório principal (worktrees somam nele). */
   workspaces: { id: string; nome: string; pasta: string; branch: string | null; tipo: 'worktree' | 'folder' }[]
@@ -113,7 +130,7 @@ export type Chats = {
 
 declare module 'orca' {
   interface PluginRequests {
-    'relatorio.obter': { input: { tipo: TipoPeriodo; deslocamento: number }; output: Relatorio }
+    'relatorio.obter': { input: { tipo: TipoPeriodo; deslocamento: number; ferramenta?: Ferramenta | null }; output: Relatorio }
     'pomodoro.obter': { output: EstadoPomodoro }
     'pomodoro.acao': {
       input: { acao: 'iniciar' | 'pausar' | 'continuar' | 'parar' | 'pular'; rotulo?: string }
@@ -123,7 +140,7 @@ declare module 'orca' {
     'sistema.obter': { input: { portas: boolean; discos: boolean }; output: Sistema }
     'sistema.faixa': { output: SistemaFaixa }
     'chats.obter': { output: Chats }
-    'chats.abrir': { input: { workspaceId: string }; output: { ok: boolean } }
+    'chats.abrir': { input: { workspaceId: string; terminalId?: string | null }; output: { ok: boolean } }
     'tarefas.obter': { output: Tarefa[] }
     'tarefas.alterar': {
       input: { acao: 'adicionar' | 'alternar' | 'remover' | 'editar' | 'limparFeitas'; id?: string; texto?: string }

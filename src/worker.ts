@@ -3,8 +3,10 @@
 import type { OrcaWorkerApi } from 'orca/worker'
 import { coletarClaude } from './coleta/claude.ts'
 import { coletarCodex } from './coleta/codex.ts'
+import { coletarGemini } from './coleta/gemini.ts'
+import { coletarCursor } from './coleta/cursor.ts'
 import { coletarCommits } from './coleta/git.ts'
-import type { RegistroUso, Sessao } from './coleta/leitor.ts'
+import { reunirColetas, type RegistroUso, type Sessao } from './coleta/leitor.ts'
 import { listaDePastas } from './coleta/projeto.ts'
 import { calcularPeriodo, montarRelatorio } from './relatorio.ts'
 import type { EstadoPomodoro, Pomodoro, Tarefa, TipoPeriodo } from './protocol.ts'
@@ -23,11 +25,14 @@ type Config = {
   ciclosAtePausaLonga: number
   pastasClaude: string
   pastasCodex: string
+  pastasGemini: string
+  pastasCursor: string
   pastasRepos: string
   emailsGit: string
   idioma: string
   sistemaIntervalo: number
   chatsAvisar: boolean
+  chatsBarra: boolean
 }
 
 const PADRAO: Config = {
@@ -37,11 +42,14 @@ const PADRAO: Config = {
   ciclosAtePausaLonga: 4,
   pastasClaude: '~/.claude',
   pastasCodex: '~/.codex',
+  pastasGemini: '~/.gemini',
+  pastasCursor: '~/.cursor',
   pastasRepos: '~/dev',
   emailsGit: '',
   idioma: 'auto',
   sistemaIntervalo: 3,
-  chatsAvisar: true
+  chatsAvisar: true,
+  chatsBarra: true
 }
 
 const POMODORO_PARADO: EstadoPomodoro = {
@@ -58,6 +66,7 @@ const POMODORO_PARADO: EstadoPomodoro = {
 
 let relogio: ReturnType<typeof setInterval> | null = null
 const relogiosExtras: ReturnType<typeof setInterval>[] = []
+let pararChats: (() => void) | null = null
 
 export default function activate(orca: OrcaWorkerApi): void {
   let pomodoro: EstadoPomodoro = { ...POMODORO_PARADO }
@@ -95,6 +104,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     textoBarra = ''
     orca.panels.post('idioma.mudou', { idioma })
     await atualizarBarra()
+    await atualizarBarraChats()
   }
 
   const avisar = (title: string, body?: string) =>
@@ -267,30 +277,13 @@ export default function activate(orca: OrcaWorkerApi): void {
   const coletar = (c: Config) => {
     if (!coletaEmAndamento) {
       coletaEmAndamento = (async () => {
-        const caches = [coletarClaude(listaDePastas(c.pastasClaude, PADRAO.pastasClaude)), coletarCodex(listaDePastas(c.pastasCodex, PADRAO.pastasCodex))]
-        const vistos = new Set<string>()
-        const usos: RegistroUso[] = []
-        const sessoes = new Map<string, Sessao>()
-        for (const cache of caches) {
-          for (const arq of Object.values(cache.arquivos)) {
-            for (const r of arq.usos) {
-              if (vistos.has(r.k)) continue
-              vistos.add(r.k)
-              usos.push(r)
-            }
-            for (const s of Object.values(arq.sessoes)) {
-              const existente = sessoes.get(s.id)
-              if (!existente) sessoes.set(s.id, { ...s, ts: [...s.ts] })
-              else {
-                // a mesma sessão pode estar em vários arquivos (subagentes, retomadas)
-                existente.ts.push(...s.ts)
-                if (!existente.titulo) existente.titulo = s.titulo
-                if (!existente.b) existente.b = s.b
-              }
-            }
-          }
-        }
-        return { usos, sessoes: [...sessoes.values()] }
+        const caches = [
+          coletarClaude(listaDePastas(c.pastasClaude, PADRAO.pastasClaude)),
+          coletarCodex(listaDePastas(c.pastasCodex, PADRAO.pastasCodex)),
+          coletarGemini(listaDePastas(c.pastasGemini, PADRAO.pastasGemini)),
+          coletarCursor(listaDePastas(c.pastasCursor, PADRAO.pastasCursor))
+        ]
+        return reunirColetas(caches)
       })().finally(() => {
         coletaEmAndamento = null
       })
@@ -298,7 +291,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     return coletaEmAndamento
   }
 
-  orca.panels.handle('relatorio.obter', async ({ tipo, deslocamento }) => {
+  orca.panels.handle('relatorio.obter', async ({ tipo, deslocamento, ferramenta }) => {
     const c = await config()
     const periodo = calcularPeriodo(tipo as TipoPeriodo, Math.min(0, Math.round(deslocamento)))
     const anterior = calcularPeriodo(tipo as TipoPeriodo, Math.min(0, Math.round(deslocamento)) - 1)
@@ -309,7 +302,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       ler<Tarefa[]>('tarefas', []),
       ler<Tarefa[]>('tarefasArquivadas', [])
     ])
-    return montarRelatorio({ periodo, usos, sessoes, commits, pomodoros, tarefas: [...tarefas, ...arquivadas], anterior: { usos, sessoes, periodo: anterior } })
+    return montarRelatorio({ periodo, usos, sessoes, commits, pomodoros, ferramenta, tarefas: [...tarefas, ...arquivadas], anterior: { usos, sessoes, periodo: anterior } })
   })
 
   // ---------- Sistema ----------
@@ -331,10 +324,35 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   // ---------- Chats abertos ----------
 
-  iniciarChats(orca, {
+  let esperandoAgora = 0
+  let barraChats = ''
+  async function atualizarBarraChats() {
+    const mostrar = esperandoAgora > 0 && (await config()).chatsBarra !== false
+    const tx = textos(idioma)
+    const chave = mostrar ? `${esperandoAgora}|${idioma}` : 'oculta'
+    if (chave === barraChats) return
+    barraChats = chave
+    await orca.host
+      .call('statusBar.update', mostrar ? { id: 'chats', text: tx.nEsperando(esperandoAgora), icon: 'bell', tone: 'warning', tooltip: tx.tooltipChats, visible: true } : { id: 'chats', visible: false })
+      .catch(() => undefined)
+  }
+
+  const chats = iniciarChats(orca, {
     avisar: (titulo, corpo) => void avisar(titulo, corpo),
     querAviso: async () => (await config()).chatsAvisar !== false,
+    contador: (n) => {
+      esperandoAgora = n
+      void atualizarBarraChats()
+    },
     textos: () => textos(idioma)
+  })
+  pararChats = chats.parar
+  void atualizarBarraChats()
+  // a opção de mostrar o contador pode mudar nas Configurações do Orca
+  relogiosExtras.push(setInterval(() => void atualizarBarraChats(), 15_000))
+
+  orca.commands.register('chats.proximo', async () => {
+    await chats.irParaProximo()
   })
 
   // aquece o cache em segundo plano para o primeiro relatório abrir rápido
@@ -345,4 +363,5 @@ export default function activate(orca: OrcaWorkerApi): void {
 export function deactivate(): void {
   if (relogio) clearInterval(relogio)
   for (const r of relogiosExtras) clearInterval(r)
+  pararChats?.()
 }

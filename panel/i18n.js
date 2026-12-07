@@ -44,6 +44,7 @@
     lendoSistema: 'Lendo…', erroSistema: (e) => `Não consegui ler o sistema: ${e}`,
     chats: 'Chats', chTodos: 'Todos', chEsperando: 'Esperando você', chEsperandoCurto: 'Esperando', chTrabalhando: 'Trabalhando', chConcluido: 'Concluído', chConcluidos: 'Concluídos', chAberto: 'Aberto',
     chBuscar: 'Buscar pasta, branch ou título', chSemTitulo: '(sem título)', chNenhum: 'Nenhum chat aberto nos terminais do Orca.', chNenhumFiltro: 'Nenhum chat com esse filtro.',
+    chFixadas: 'Pastas fixadas', chFixar: 'Fixar pasta no topo', chDesafixar: 'Desafixar pasta', chSoPasta: (p) => `Mostrar só ${p}`, chTodasPastas: 'Mostrar todas as pastas',
     chAbrir: 'Abrir no Orca', chErro: (e) => `Não consegui ler os chats: ${e}`, chErroAbrir: (e) => `Não consegui abrir: ${e}`,
     chNota: (c, p, s) => `${c} ${c === 1 ? 'chat' : 'chats'} em ${p} ${p === 1 ? 'pasta' : 'pastas'}${s ? ` · ${s} ${s === 1 ? 'pasta sem chat oculta' : 'pastas sem chat ocultas'}` : ''}`
   }
@@ -89,6 +90,7 @@
     lendoSistema: 'Reading…', erroSistema: (e) => `Couldn’t read the system: ${e}`,
     chats: 'Chats', chTodos: 'All', chEsperando: 'Waiting for you', chEsperandoCurto: 'Waiting', chTrabalhando: 'Working', chConcluido: 'Done', chConcluidos: 'Done', chAberto: 'Open',
     chBuscar: 'Search folder, branch or title', chSemTitulo: '(untitled)', chNenhum: 'No chats open in Orca’s terminals.', chNenhumFiltro: 'No chats match this filter.',
+    chFixadas: 'Pinned folders', chFixar: 'Pin folder to the top', chDesafixar: 'Unpin folder', chSoPasta: (p) => `Show only ${p}`, chTodasPastas: 'Show all folders',
     chAbrir: 'Open in Orca', chErro: (e) => `Couldn’t read the chats: ${e}`, chErroAbrir: (e) => `Couldn’t open it: ${e}`,
     chNota: (c, p, s) => `${c} ${c === 1 ? 'chat' : 'chats'} in ${p} ${p === 1 ? 'folder' : 'folders'}${s ? ` · ${s} ${s === 1 ? 'folder' : 'folders'} without chats hidden` : ''}`
   }
@@ -134,6 +136,7 @@
     lendoSistema: 'Leyendo…', erroSistema: (e) => `No pude leer el sistema: ${e}`,
     chats: 'Chats', chTodos: 'Todos', chEsperando: 'Esperándote', chEsperandoCurto: 'Esperando', chTrabalhando: 'Trabajando', chConcluido: 'Terminado', chConcluidos: 'Terminados', chAberto: 'Abierto',
     chBuscar: 'Buscar carpeta, rama o título', chSemTitulo: '(sin título)', chNenhum: 'No hay chats abiertos en las terminales de Orca.', chNenhumFiltro: 'Ningún chat con este filtro.',
+    chFixadas: 'Carpetas fijadas', chFixar: 'Fijar carpeta arriba', chDesafixar: 'Desfijar carpeta', chSoPasta: (p) => `Mostrar solo ${p}`, chTodasPastas: 'Mostrar todas las carpetas',
     chAbrir: 'Abrir en Orca', chErro: (e) => `No pude leer los chats: ${e}`, chErroAbrir: (e) => `No pude abrirlo: ${e}`,
     chNota: (c, p, s) => `${c} ${c === 1 ? 'chat' : 'chats'} en ${p} ${p === 1 ? 'carpeta' : 'carpetas'}${s ? ` · ${s} ${s === 1 ? 'carpeta sin chats oculta' : 'carpetas sin chats ocultas'}` : ''}`
   }
@@ -179,11 +182,49 @@
     lendoSistema: '读取中…', erroSistema: (e) => `无法读取系统信息：${e}`,
     chats: '对话', chTodos: '全部', chEsperando: '等待你处理', chEsperandoCurto: '等待中', chTrabalhando: '运行中', chConcluido: '已完成', chConcluidos: '已完成', chAberto: '已打开',
     chBuscar: '搜索文件夹、分支或标题', chSemTitulo: '（无标题）', chNenhum: 'Orca 终端中没有打开的对话。', chNenhumFiltro: '没有符合筛选条件的对话。',
+    chFixadas: '已固定的文件夹', chFixar: '将文件夹固定在顶部', chDesafixar: '取消固定文件夹', chSoPasta: (p) => `只显示 ${p}`, chTodasPastas: '显示所有文件夹',
     chAbrir: '在 Orca 中打开', chErro: (e) => `无法读取对话：${e}`, chErroAbrir: (e) => `无法打开：${e}`,
     chNota: (c, p, s) => `${p} 个文件夹中有 ${c} 个对话${s ? ` · 已隐藏 ${s} 个无对话的文件夹` : ''}`
   }
 
   const TEXTOS = { 'pt-BR': pt, en, es, 'zh-CN': zh }
+
+  Object.assign(pt, {
+    todasIAs: 'Todas', filtrarIA: 'Filtrar uso por IA', usoPorIA: 'Uso por IA', noPeriodo: 'no período',
+    participacaoProjeto: 'Participação por projeto', tokensPorIA: 'tokens por IA', tokensDetalhados: 'Detalhes de tokens',
+    entradaTokens: 'Entrada', saidaTokens: 'Saída', escritaCache: 'Escrita de cache', leituraCache: 'Leitura de cache',
+    precoIndisponivel: 'Preço indisponível', tokensIndisponiveis: 'Tokens indisponíveis', tokensParciais: 'tokens · dados parciais', estimativaParcial: 'estimativa parcial',
+    custoParcialNota: 'Custo parcial: somente modelos Claude com preço conhecido estão incluídos.',
+    semPrecoNota: 'O consumo foi registrado, mas não há estimativa de preço para os modelos selecionados.',
+    semTokensNota: (n) => `${n} sessão(ões) sem contadores de tokens no histórico. O total inclui somente os dados informados; atividade e sessões continuam disponíveis.`
+  })
+  Object.assign(en, {
+    todasIAs: 'All', filtrarIA: 'Filter usage by agent', usoPorIA: 'Usage by agent', noPeriodo: 'in this period',
+    participacaoProjeto: 'Usage by project', tokensPorIA: 'tokens by agent', tokensDetalhados: 'Token details',
+    entradaTokens: 'Input', saidaTokens: 'Output', escritaCache: 'Cache writes', leituraCache: 'Cache reads',
+    precoIndisponivel: 'Price unavailable', tokensIndisponiveis: 'Tokens unavailable', tokensParciais: 'tokens · partial data', estimativaParcial: 'partial estimate',
+    custoParcialNota: 'Partial cost: includes only Claude models with known prices.',
+    semPrecoNota: 'Usage was recorded, but no price estimate is available for the selected models.',
+    semTokensNota: (n) => `${n} session(s) without token counters in their history. Totals include only reported usage; activity and sessions remain available.`
+  })
+  Object.assign(es, {
+    todasIAs: 'Todas', filtrarIA: 'Filtrar uso por IA', usoPorIA: 'Uso por IA', noPeriodo: 'en el período',
+    participacaoProjeto: 'Uso por proyecto', tokensPorIA: 'tokens por IA', tokensDetalhados: 'Detalles de tokens',
+    entradaTokens: 'Entrada', saidaTokens: 'Salida', escritaCache: 'Escritura de caché', leituraCache: 'Lectura de caché',
+    precoIndisponivel: 'Precio no disponible', tokensIndisponiveis: 'Tokens no disponibles', tokensParciais: 'tokens · datos parciales', estimativaParcial: 'estimación parcial',
+    custoParcialNota: 'Costo parcial: solo incluye modelos Claude con precio conocido.',
+    semPrecoNota: 'Se registró el consumo, pero no hay una estimación de precio para los modelos seleccionados.',
+    semTokensNota: (n) => `${n} sesión(es) sin contadores de tokens en su historial. El total solo incluye el uso informado; la actividad y las sesiones siguen disponibles.`
+  })
+  Object.assign(zh, {
+    todasIAs: '全部', filtrarIA: '按代理筛选用量', usoPorIA: '各代理用量', noPeriodo: '此时间段',
+    participacaoProjeto: '各项目用量', tokensPorIA: '各代理 token', tokensDetalhados: 'Token 详情',
+    entradaTokens: '输入', saidaTokens: '输出', escritaCache: '缓存写入', leituraCache: '缓存读取',
+    precoIndisponivel: '暂无价格', tokensIndisponiveis: '暂无 token 数据', tokensParciais: 'token · 部分数据', estimativaParcial: '部分估算',
+    custoParcialNota: '部分费用：仅包含价格已知的 Claude 模型。',
+    semPrecoNota: '用量已记录，但所选模型暂无价格估算。',
+    semTokensNota: (n) => `${n} 个会话的历史记录没有 token 计数。总量仅包含已报告的用量；仍可查看活动和会话。`
+  })
 
   /** Escolhe um dos idiomas suportados a partir de uma tag BCP-47 (pt, pt-PT, en-US, zh-Hans…). */
   function resolver(tag) {

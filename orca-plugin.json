@@ -3,8 +3,8 @@
   "manifestVersion": 2,
   "id": "painel-trabalho",
   "name": "Painel de Trabalho",
-  "version": "0.6.0",
-  "description": "See what you worked on by day, week and month (Claude Code and Codex time, tokens, estimated cost, commits, pomodoro, to-dos), the chats open in each folder, plus a light system view: CPU, GPU, memory, top programs, open ports, network and battery. Everything stays on your machine. English, Português, Español, 中文.",
+  "version": "0.8.0",
+  "description": "Track Claude Code, Codex, Gemini CLI and Cursor CLI by day, week and month. Agent filters, activity, reported tokens, partial cost estimates, commits, pomodoro and tasks, plus open chats and a light system view. Everything stays on your machine. English, Português, Español, 中文.",
   "license": "MIT",
   "author": {
     "name": "Diego Honorio Santos"
@@ -14,19 +14,25 @@
   "icon": "media/icon.png",
   "cover": {
     "path": "media/cover.png",
-    "alt": "The panel in Orca: weekly summary with active time, focus, cost, commits, time per project and bars per day, next to the session list."
+    "alt": "v0.7.0: usage cards for Claude Code, Codex, Gemini CLI and Cursor CLI, next to Cursor sessions with explicit unavailable-token labels."
   },
   "screenshots": [
     {
       "path": "media/screenshot-resumo.png",
-      "alt": "Weekly summary with KPIs and sparklines, time per project, and a monthly view of estimated cost per day.",
+      "alt": "Weekly agent usage cards and a monthly Gemini CLI view, with reported tokens and explicit partial cost notices.",
       "caption": "Day, week and month at a glance",
       "theme": "dark"
     },
     {
       "path": "media/screenshot-historico.png",
-      "alt": "List of Claude Code and Codex sessions with project, branch, time and cost, next to the list of commits grouped by day.",
+      "alt": "Sessions from Claude Code, Codex, Gemini CLI and Cursor CLI, next to commits grouped by day.",
       "caption": "Every session and commit",
+      "theme": "dark"
+    },
+    {
+      "path": "media/screenshot-ias.png",
+      "alt": "Four agent usage cards and the agent filter, next to Gemini CLI sessions.",
+      "caption": "Claude Code, Codex, Gemini CLI and Cursor CLI",
       "theme": "dark"
     },
     {
@@ -66,6 +72,10 @@
       {
         "id": "pomodoro.parar",
         "title": "Pomodoro: stop"
+      },
+      {
+        "id": "chats.proximo",
+        "title": "Chats: go to the next chat waiting for you"
       }
     ],
     "statusBarItems": [
@@ -75,6 +85,13 @@
         "icon": "play",
         "tooltip": "Pomodoro: click to start or pause",
         "command": "pomodoro.alternar"
+      },
+      {
+        "id": "chats",
+        "text": "Chats",
+        "icon": "bell",
+        "tooltip": "Go to the next chat waiting for you",
+        "command": "chats.proximo"
       }
     ],
     "settings": [
@@ -108,7 +125,13 @@
       },
       {
         "key": "chatsAvisar",
-        "title": "Chats: notify when an agent finishes and is waiting for you",
+        "title": "Chats: notify when an agent finishes and is waiting for you, with the end of its reply",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "chatsBarra",
+        "title": "Chats: show how many chats are waiting for you in the status bar (click to jump to the next one)",
         "type": "boolean",
         "default": true
       },
@@ -157,6 +180,18 @@
         "default": "~/.codex"
       },
       {
+        "key": "pastasGemini",
+        "title": "Gemini CLI data folders (comma-separated)",
+        "type": "string",
+        "default": "~/.gemini"
+      },
+      {
+        "key": "pastasCursor",
+        "title": "Cursor CLI data folders (comma-separated)",
+        "type": "string",
+        "default": "~/.cursor"
+      },
+      {
         "key": "pastasRepos",
         "title": "Folders to search for git repositories (comma-separated)",
         "type": "string",
@@ -199,6 +234,9 @@
     },
     {
       "kind": "agent:read"
+    },
+    {
+      "kind": "terminal:read"
     }
   ]
 }

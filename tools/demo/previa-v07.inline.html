@@ -1,0 +1,197 @@
+<div id="orca-v07-preview" lang="pt-BR">
+  <style>
+    #orca-v07-preview { --op-bg:light-dark(#f7f8fb,#15171c); --op-card:light-dark(#fff,#1b1e25); --op-surface:light-dark(#eceff5,#232731); --op-line:light-dark(#dce0e9,#2a2e37); --op-fg:light-dark(#202433,#e6e8ec); --op-muted:light-dark(#606879,#99a1b0); --op-accent:light-dark(#5262d6,#929eff); --op-claude:light-dark(#b26336,#e0a47e); --op-codex:light-dark(#278166,#67c7ac); --op-warning:light-dark(#966317,#e0b26c); font:13px/1.5 'Geist',system-ui,sans-serif; color:var(--op-fg); max-width:480px; margin:auto; }
+    #orca-v07-preview * { box-sizing:border-box; }
+    #orca-v07-preview button { font:inherit; color:inherit; cursor:var(--cursor-interactive,pointer); }
+    #orca-v07-preview button:focus-visible, #orca-v07-preview summary:focus-visible { outline:2px solid var(--op-accent); outline-offset:3px; }
+    #orca-v07-preview button:disabled { opacity:.45; cursor:default; }
+    #orca-v07-preview .op-app { background:var(--op-bg); border:1px solid var(--op-line); border-radius:12px; overflow:hidden; }
+    #orca-v07-preview .op-titlebar { padding:14px 16px; display:flex; flex-wrap:wrap; align-items:center; gap:8px; border-bottom:1px solid var(--op-line); }
+    #orca-v07-preview .op-titlebar strong { font-size:13px; font-weight:500; }
+    #orca-v07-preview .op-version { font:11px ui-monospace,monospace; color:var(--op-muted); }
+    #orca-v07-preview .op-preview { margin-left:auto; font-size:11px; color:var(--op-muted); }
+    #orca-v07-preview .op-navigation { display:flex; justify-content:space-around; padding:0 12px; background:var(--op-card); border-bottom:1px solid var(--op-line); }
+    #orca-v07-preview .op-navigation span { padding:10px 14px; color:var(--op-muted); font-size:12px; }
+    #orca-v07-preview .op-navigation .op-current { color:var(--op-fg); border-bottom:2px solid var(--op-accent); }
+    #orca-v07-preview .op-content { padding:16px; display:grid; gap:18px; }
+    #orca-v07-preview .op-row { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+    #orca-v07-preview .op-period { display:flex; padding:3px; gap:2px; border:1px solid var(--op-line); background:var(--op-card); border-radius:8px; }
+    #orca-v07-preview .op-period button { border:0; background:transparent; border-radius:5px; padding:4px 10px; color:var(--op-muted); font-size:12px; }
+    #orca-v07-preview .op-period button[aria-pressed=true] { background:var(--op-surface); color:var(--op-fg); }
+    #orca-v07-preview .op-date { font-size:11px; color:var(--op-muted); }
+    #orca-v07-preview .op-filters { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+    #orca-v07-preview .op-filters button { display:flex; align-items:center; gap:6px; padding:5px 12px; font-size:12px; background:transparent; border:1px solid var(--op-line); border-radius:7px; color:var(--op-muted); }
+    #orca-v07-preview .op-filters button[aria-pressed=true] { background:var(--op-surface); border-color:var(--op-accent); color:var(--op-fg); }
+    #orca-v07-preview .op-dot { display:inline-block; width:7px; height:7px; border-radius:50%; flex-shrink:0; background:var(--op-claude); }
+    #orca-v07-preview .op-dot.op-codex { background:var(--op-codex); }
+    #orca-v07-preview .op-tabs { display:flex; gap:18px; border-bottom:1px solid var(--op-line); }
+    #orca-v07-preview .op-tabs button { background:none; border:0; padding:0 0 8px; margin-bottom:-1px; color:var(--op-muted); font-size:12px; border-bottom:2px solid transparent; }
+    #orca-v07-preview .op-tabs button[aria-selected=true] { color:var(--op-fg); border-bottom-color:var(--op-accent); }
+    #orca-v07-preview .op-tabs small { color:var(--op-muted); margin-left:3px; }
+    #orca-v07-preview .op-panel { display:grid; gap:20px; min-width:0; }
+    #orca-v07-preview [hidden] { display:none !important; }
+    #orca-v07-preview .op-kpis { display:grid; grid-template-columns:1fr 1fr; gap:1px; border:1px solid var(--op-line); border-radius:10px; overflow:hidden; background:var(--op-line); }
+    #orca-v07-preview .op-kpi { padding:11px 12px; background:var(--op-card); display:grid; gap:2px; min-width:0; }
+    #orca-v07-preview .op-label { color:var(--op-muted); font-size:11px; }
+    #orca-v07-preview .op-value { font:500 21px/1.5 'Geist Mono',ui-monospace,monospace; letter-spacing:-.04em; }
+    #orca-v07-preview .op-context { color:var(--op-muted); font-size:11px; }
+    #orca-v07-preview .op-heading { margin:0; font-size:11px; font-weight:500; letter-spacing:.055em; text-transform:uppercase; color:var(--op-muted); }
+    #orca-v07-preview .op-section-head { display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:10px; }
+    #orca-v07-preview .op-small { font-size:11px; color:var(--op-muted); }
+    #orca-v07-preview .op-agents { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; }
+    #orca-v07-preview .op-agent { padding:12px; background:var(--op-card); border:1px solid var(--op-line); border-radius:10px; min-width:0; }
+    #orca-v07-preview .op-agent header { display:flex; align-items:center; gap:7px; font-weight:500; font-size:12px; }
+    #orca-v07-preview .op-agent .op-value { margin:8px 0 0; font-size:23px; }
+    #orca-v07-preview .op-agent dl { margin:12px 0 0; display:grid; gap:6px; font-size:11px; }
+    #orca-v07-preview .op-agent dl div { display:flex; justify-content:space-between; gap:5px; flex-wrap:wrap; }
+    #orca-v07-preview .op-agent dt { color:var(--op-muted); }
+    #orca-v07-preview .op-agent dd { margin:0; font-variant-numeric:tabular-nums; }
+    #orca-v07-preview .op-agent footer { margin-top:12px; padding-top:9px; border-top:1px solid var(--op-line); font-size:11px; }
+    #orca-v07-preview .op-cost-note { padding:9px 11px; border-radius:7px; background:color-mix(in srgb,var(--op-warning) 8%,var(--op-bg)); color:var(--op-warning); font-size:11px; }
+    #orca-v07-preview .op-project { border-bottom:1px solid var(--op-line); padding:11px 0; }
+    #orca-v07-preview .op-project:first-child { padding-top:0; }
+    #orca-v07-preview .op-project-name { font-weight:500; font-size:12px; overflow-wrap:anywhere; }
+    #orca-v07-preview .op-project .op-breakdown { display:flex; flex-wrap:wrap; gap:4px 14px; margin-top:5px; color:var(--op-muted); font-size:11px; }
+    #orca-v07-preview .op-breakdown span { display:inline-flex; gap:5px; align-items:center; }
+    #orca-v07-preview .op-mono { font-family:'Geist Mono',ui-monospace,monospace; font-variant-numeric:tabular-nums; }
+    #orca-v07-preview details { border-bottom:1px solid var(--op-line); padding-bottom:11px; }
+    #orca-v07-preview summary { cursor:var(--cursor-interactive,pointer); font-size:12px; }
+    #orca-v07-preview .op-token-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:12px; }
+    #orca-v07-preview .op-token-grid div { display:grid; gap:4px; }
+    #orca-v07-preview .op-token-grid strong { font-weight:500; font-size:14px; }
+    #orca-v07-preview .op-model { display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:11px; margin-top:10px; }
+    #orca-v07-preview .op-session { padding:11px 0; border-bottom:1px solid var(--op-line); display:grid; gap:5px; }
+    #orca-v07-preview .op-session:first-child { padding-top:0; }
+    #orca-v07-preview .op-session-title { font-weight:500; font-size:12px; overflow-wrap:anywhere; }
+    #orca-v07-preview .op-session-meta { display:flex; gap:5px 10px; flex-wrap:wrap; align-items:center; color:var(--op-muted); font-size:11px; }
+    #orca-v07-preview .op-session-agent { display:inline-flex; align-items:center; gap:5px; }
+    #orca-v07-preview .op-link { border:0; background:none; color:var(--op-accent); padding:0; font-size:11px; }
+    #orca-v07-preview .op-footer { padding-top:1px; color:var(--op-muted); font-size:11px; display:flex; gap:6px; align-items:center; }
+    @media(max-width:370px) { #orca-v07-preview .op-content { padding:12px; gap:16px; } #orca-v07-preview .op-agent { padding:9px; } #orca-v07-preview .op-agent .op-value { font-size:20px; } #orca-v07-preview .op-preview { width:100%; margin-left:0; } }
+    @media(pointer:coarse) { #orca-v07-preview button, #orca-v07-preview summary { min-height:44px; } }
+  </style>
+  <div class="op-app" aria-label="Prévia do Painel de Trabalho v0.7.0">
+    <header class="op-titlebar"><strong>Painel de Trabalho</strong><span class="op-version">v0.7.0</span><span class="op-preview">Prévia · dados fictícios</span></header>
+    <div class="op-navigation" aria-label="Navegação do plugin"><span class="op-current">Trabalho</span><span>Chats</span><span>Sistema</span></div>
+    <div class="op-content">
+      <div class="op-row">
+        <div class="op-period" role="group" aria-label="Período"><button type="button" data-period="dia" aria-pressed="true">Dia</button><button type="button" data-period="semana" aria-pressed="false">Semana</button><button type="button" data-period="mes" aria-pressed="false">Mês</button></div>
+        <span class="op-date" id="op-date">Hoje · 14 nov</span>
+      </div>
+      <div class="op-filters" role="group" aria-label="Filtrar por IA">
+        <button type="button" data-agent="todas" aria-pressed="true">Todas</button>
+        <button type="button" data-agent="claude" aria-pressed="false"><span class="op-dot" aria-hidden="true"></span>Claude</button>
+        <button type="button" data-agent="codex" aria-pressed="false"><span class="op-dot op-codex" aria-hidden="true"></span>Codex</button>
+      </div>
+      <div class="op-tabs" role="tablist" aria-label="Relatório de trabalho">
+        <button id="op-tab-summary" type="button" role="tab" aria-selected="true" aria-controls="op-summary">Resumo</button>
+        <button id="op-tab-sessions" type="button" role="tab" aria-selected="false" aria-controls="op-sessions">Sessões <small id="op-session-count"></small></button>
+      </div>
+      <section id="op-summary" class="op-panel" role="tabpanel" aria-labelledby="op-tab-summary">
+        <div class="op-kpis" id="op-kpis"></div>
+        <section aria-label="Uso por IA">
+          <div class="op-section-head"><h2 class="op-heading">Uso por IA</h2><span class="op-small" id="op-share-label">Tokens no período</span></div>
+          <div class="op-agents" id="op-agents"></div>
+        </section>
+        <div class="op-cost-note" id="op-cost-note"></div>
+        <section aria-label="Participação por projeto"><div class="op-section-head"><h2 class="op-heading">Por projeto</h2><span class="op-small">Tokens por IA</span></div><div id="op-projects"></div></section>
+        <details id="op-token-details"><summary>Tokens e modelos</summary><div class="op-token-grid" id="op-tokens"></div><div id="op-models"></div></details>
+        <section aria-label="Últimas sessões"><div class="op-section-head"><h2 class="op-heading">Últimas sessões</h2><button type="button" class="op-link" id="op-see-sessions">Ver todas</button></div><div id="op-recent"></div></section>
+      </section>
+      <section id="op-sessions" class="op-panel" role="tabpanel" aria-labelledby="op-tab-sessions" hidden><div id="op-session-list"></div></section>
+      <footer class="op-footer"><span>Atividade estimada · dados locais no plugin</span></footer>
+      <span id="op-announcement" role="status" aria-live="polite" class="op-small"></span>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const root = document.getElementById('orca-v07-preview');
+      const find = id => root.querySelector('#' + id);
+      const state = { period: 'dia', agent: 'todas', tab: 'summary' };
+      const design = { detailsOpen: false };
+      const validPeriods = ['dia','semana','mes'];
+      const validAgents = ['todas','claude','codex'];
+      const names = { claude:'Claude Code', codex:'Codex' };
+      const compact = n => new Intl.NumberFormat('pt-BR',{notation:'compact',maximumFractionDigits:1}).format(n);
+      const money = n => new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2}).format(n);
+      const minutes = n => n >= 60 ? `${Math.floor(n/60)}h${n%60 ? ` ${String(n%60).padStart(2,'0')}m` : ''}` : `${n}m`;
+      const clock = n => `${String(Math.floor(n/60)).padStart(2,'0')}:${String(n%60).padStart(2,'0')}`;
+      // Somente dados fictícios. Nenhuma leitura dos históricos locais.
+      const templates = [
+        ['claude','orca-painel','Organizar o resumo por IA',540,618,90000,20000,350000,1.63,'Claude · modelo A'],
+        ['codex','orca-painel','Revisar os cálculos de atividade',580,644,100000,25000,125000,null,'Codex · modelo B'],
+        ['claude','api-exemplo','Ajustar a validação do cadastro',680,725,60000,18000,200000,1.11,'Claude · modelo A'],
+        ['codex','api-exemplo','Verificar os testes do cadastro',705,770,75000,22000,180000,null,'Codex · modelo B'],
+        ['claude','site-exemplo','Refinar a página de planos',840,900,45000,12000,150000,.81,'Claude · modelo A'],
+        ['codex','orca-painel','Conferir o layout em painel estreito',860,934,80000,18000,210000,null,'Codex · modelo B']
+      ];
+      const sessions = [];
+      for(let day=0;day<14;day++) {
+        if([5,6,12].includes(day)) continue;
+        templates.forEach((row,i) => {
+          if(day>0 && (i+day)%4===0) return;
+          const [agent,project,title,start,end,input,output,cache,cost,model] = row;
+          const scale = day===0 ? 1 : .55 + (day%4)*.14;
+          sessions.push({agent,project,title,start,end,day,model,input:Math.round(input*scale),output:Math.round(output*scale),cache:Math.round(cache*scale),cost:cost===null ? null : cost*scale});
+        });
+      }
+      function active(list) {
+        const intervals = list.map(s => [s.day*1440+s.start,s.day*1440+s.end]).sort((a,b)=>a[0]-b[0]);
+        let total=0, start=null, end=null;
+        for(const pair of intervals) { if(start===null) [start,end]=pair; else if(pair[0]<=end) end=Math.max(end,pair[1]); else {total+=end-start; [start,end]=pair;} }
+        return total+(start===null?0:end-start);
+      }
+      const sum = (list,key) => list.reduce((n,s)=>n+(s[key]??0),0);
+      const tokens = list => sum(list,'input')+sum(list,'output')+sum(list,'cache');
+      function filtered() { const days={dia:1,semana:6,mes:14}[state.period]; return sessions.filter(s=>s.day<days && (state.agent==='todas'||s.agent===state.agent)); }
+      function persist() { if(window.openai?.setWidgetState) window.openai.setWidgetState({modelContent:{periodo:state.period,ia:state.agent,aba:state.tab},privateContent:{detailsOpen:design.detailsOpen}}).catch(()=>{}); }
+      function restore(saved) {
+        const m=saved?.modelContent;
+        if(validPeriods.includes(m?.periodo)) state.period=m.periodo;
+        if(validAgents.includes(m?.ia)) state.agent=m.ia;
+        if(['summary','sessions'].includes(m?.aba)) state.tab=m.aba;
+        if(typeof saved?.privateContent?.detailsOpen==='boolean') design.detailsOpen=saved.privateContent.detailsOpen;
+      }
+      function sessionHTML(s) {
+        const date=s.day===0?'Hoje':`${14-s.day} nov`;
+        return `<article class="op-session"><div class="op-row"><span class="op-session-title">${s.title}</span><span class="op-small op-mono">${minutes(s.end-s.start)}</span></div><div class="op-session-meta"><span class="op-session-agent"><i class="op-dot ${s.agent==='codex'?'op-codex':''}" aria-hidden="true"></i>${names[s.agent]}</span><span>${s.project}</span><span>${date} · ${clock(s.start)}–${clock(s.end)}</span><span class="op-mono">${compact(tokens([s]))} tokens</span></div></article>`;
+      }
+      function render() {
+        const list=filtered(), total=tokens(list), agents=state.agent==='todas'?['claude','codex']:[state.agent];
+        const priced=list.filter(s=>s.cost!==null), cost=sum(priced,'cost');
+        const unknown=list.some(s=>s.cost===null), allUnknown=priced.length===0;
+        find('op-date').textContent={dia:'Hoje · 14 nov',semana:'9–14 nov',mes:'1–14 nov'}[state.period];
+        root.querySelectorAll('[data-period]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.period===state.period));
+        root.querySelectorAll('[data-agent]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.agent===state.agent));
+        find('op-session-count').textContent=list.length;
+        const kpi=(label,value,note)=>`<div class="op-kpi"><span class="op-label">${label}</span><strong class="op-value">${value}</strong><span class="op-context">${note}</span></div>`;
+        find('op-kpis').innerHTML=kpi('Atividade estimada',minutes(active(list)),state.agent==='todas'?'Considera a sobreposição das IAs':names[state.agent])+kpi('Tokens',compact(total),'Entrada + saída + cache')+kpi('Sessões',String(list.length),`${new Set(list.map(s=>s.project)).size} projetos no período`)+kpi('Custo estimado',allUnknown?'—':money(cost),allUnknown?'Preço indisponível':unknown?'Parcial · somente Claude':'Equivalente em API');
+        find('op-agents').innerHTML=agents.map(agent=>{
+          const own=list.filter(s=>s.agent===agent), pct=total?Math.round(tokens(own)/total*100):0;
+          return `<article class="op-agent"><header><i class="op-dot ${agent==='codex'?'op-codex':''}" aria-hidden="true"></i>${names[agent]}</header><div class="op-value">${compact(tokens(own))}</div><div class="op-context">tokens · ${pct}% do selecionado</div><dl><div><dt>Atividade</dt><dd>${minutes(active(own))}</dd></div><div><dt>Sessões</dt><dd>${own.length}</dd></div></dl><footer>${agent==='claude'?`${money(sum(own,'cost'))} <span class="op-small">estimados</span>`:'<span class="op-small">Preço indisponível</span>'}</footer></article>`;
+        }).join('');
+        find('op-agents').style.gridTemplateColumns=agents.length===1?'minmax(0,1fr)':'';
+        find('op-cost-note').textContent=allUnknown?'O uso do Codex está registrado. O custo ainda não tem estimativa.':unknown?'Estimativa parcial: o uso do Codex ainda não está incluído no custo.':'Valor de referência da API. Não representa a cobrança da assinatura.';
+        const projects=[...new Set(list.map(s=>s.project))].map(name=>({name,items:list.filter(s=>s.project===name)})).sort((a,b)=>tokens(b.items)-tokens(a.items));
+        find('op-projects').innerHTML=projects.map(p=>`<article class="op-project"><div class="op-row"><span class="op-project-name">${p.name}</span><span class="op-mono op-small">${compact(tokens(p.items))}</span></div><div class="op-breakdown">${agents.filter(a=>p.items.some(s=>s.agent===a)).map(a=>`<span><i class="op-dot ${a==='codex'?'op-codex':''}" aria-hidden="true"></i>${a==='claude'?'Claude':'Codex'} <span class="op-mono">${compact(tokens(p.items.filter(s=>s.agent===a)))}</span></span>`).join('')}</div></article>`).join('');
+        find('op-tokens').innerHTML=[['Entrada',sum(list,'input')],['Saída',sum(list,'output')],['Cache',sum(list,'cache')]].map(([label,n])=>`<div><span class="op-small">${label}</span><strong class="op-mono">${compact(n)}</strong></div>`).join('');
+        find('op-models').innerHTML=agents.map(a=>`<div class="op-model"><span>${list.find(s=>s.agent===a)?.model??names[a]}</span><span class="op-mono">${compact(tokens(list.filter(s=>s.agent===a)))} tokens</span></div>`).join('');
+        const sorted=[...list].sort((a,b)=>a.day-b.day||b.end-a.end);
+        find('op-recent').innerHTML=sorted.slice(0,2).map(sessionHTML).join('');
+        find('op-session-list').innerHTML=sorted.map(sessionHTML).join('');
+        for(const tab of ['summary','sessions']) {find('op-tab-'+tab).setAttribute('aria-selected',String(state.tab===tab)); find('op-'+tab).hidden=state.tab!==tab;}
+        find('op-token-details').open=design.detailsOpen;
+      }
+      function update() {render(); find('op-announcement').textContent=`${state.agent==='todas'?'Todas as IAs':names[state.agent]} · ${filtered().length} sessões`; persist();}
+      root.querySelectorAll('[data-period]').forEach(b=>b.addEventListener('click',()=>{state.period=b.dataset.period; update();}));
+      root.querySelectorAll('[data-agent]').forEach(b=>b.addEventListener('click',()=>{state.agent=b.dataset.agent; update();}));
+      for(const tab of ['summary','sessions']) find('op-tab-'+tab).addEventListener('click',()=>{state.tab=tab; update();});
+      find('op-see-sessions').addEventListener('click',()=>{state.tab='sessions'; update(); find('op-tab-sessions').focus();});
+      find('op-token-details').addEventListener('toggle',()=>{const changed=design.detailsOpen!==find('op-token-details').open; design.detailsOpen=find('op-token-details').open; if(changed) persist();});
+      restore(window.openai?.widgetState);
+      render();
+      window.addEventListener('openai:set_globals',e=>{if(e.detail?.globals?.widgetState){restore(e.detail.globals.widgetState);render();}});
+      if(globalThis.Tweak) {const tweak=new Tweak({container:root,onChange:()=>{find('op-token-details').open=design.detailsOpen;}}); tweak.addToggle(design,'detailsOpen',{label:'Detalhes de tokens abertos'});}
+    })();
+  </script>
+</div>

@@ -11,11 +11,23 @@
   const COR = { esperando: 'var(--warn)', trabalhando: 'var(--acc)', concluido: 'var(--ok)', aberto: 'var(--dim)' }
   const ROTULO = { esperando: 'chEsperando', trabalhando: 'chTrabalhando', concluido: 'chConcluido', aberto: 'chAberto' }
 
-  const est = { visao: 'trabalho', dados: null, erro: null, filtro: 'todos', busca: '', fechados: new Set(), timer: null, lendo: false }
-  try {
-    est.fechados = new Set(JSON.parse(localStorage.getItem('painel.chatsFechados') || '[]'))
-  } catch {
-    // sem armazenamento
+  // Pastas começam recolhidas: quem espera você aparece na faixa do topo, e as fixadas em atalhos.
+  const est = { visao: 'trabalho', dados: null, erro: null, filtro: 'todos', busca: '', pasta: null, abertos: carregar('painel.chatsAbertos'), fixadas: carregar('painel.chatsFixadas'), timer: null, lendo: false }
+
+  function carregar(chave) {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(chave) || '[]'))
+    } catch {
+      return new Set()
+    }
+  }
+
+  function guardar(chave, conjunto) {
+    try {
+      localStorage.setItem(chave, JSON.stringify([...conjunto]))
+    } catch {
+      // sem armazenamento
+    }
   }
 
   function el(tag, attrs = {}, ...filhos) {
@@ -49,37 +61,49 @@
     return orca.plugin.request(nome, entrada, { timeoutMs: 15000 })
   }
 
-  function guardarFechados() {
-    try {
-      localStorage.setItem('painel.chatsFechados', JSON.stringify([...est.fechados]))
-    } catch {
-      // sem armazenamento
-    }
-  }
-
   // ---------- montagem ----------
 
-  /** Grupos por pasta com os chats já filtrados e ordenados; a pasta mais urgente primeiro. */
-  function grupos() {
+  /** Chats com o workspace junto, só os que passam na busca e no atalho de pasta. */
+  function visiveis() {
     const d = est.dados
     if (!d) return []
     const porWs = new Map(d.workspaces.map((w) => [w.id, w]))
     const q = est.busca.trim().toLowerCase()
-    const mapa = new Map()
+    const lista = []
     for (const c of d.chats) {
       const ws = porWs.get(c.workspaceId)
       if (!ws) continue
-      if (est.filtro !== 'todos' && c.estado !== est.filtro) continue
+      if (est.pasta && ws.pasta !== est.pasta) continue
       const texto = `${ws.pasta} ${ws.nome} ${ws.branch || ''} ${c.titulo || ''}`.toLowerCase()
       if (q && !texto.includes(q)) continue
+      lista.push({ ...c, ws })
+    }
+    return lista
+  }
+
+  /** Grupos por pasta com os chats já filtrados e ordenados; fixadas primeiro, depois a mais urgente. */
+  function grupos() {
+    const mapa = new Map()
+    for (const c of visiveis()) {
+      const ws = c.ws
+      if (est.filtro !== 'todos' && c.estado !== est.filtro) continue
       const g = mapa.get(ws.pasta) ?? { pasta: ws.pasta, chats: [] }
-      g.chats.push({ ...c, ws })
+      g.chats.push(c)
       mapa.set(ws.pasta, g)
     }
     const ordem = (a, b) => PESO[a.estado] - PESO[b.estado] || (b.desde || 0) - (a.desde || 0)
+    const fixa = (g) => (est.fixadas.has(g.pasta) ? 0 : 1)
     const lista = [...mapa.values()]
     for (const g of lista) g.chats.sort(ordem)
-    return lista.sort((a, b) => ordem(a.chats[0], b.chats[0]) || a.pasta.localeCompare(b.pasta))
+    return lista.sort((a, b) => fixa(a) - fixa(b) || ordem(a.chats[0], b.chats[0]) || a.pasta.localeCompare(b.pasta))
+  }
+
+  /** Quem espera você, do que espera há mais tempo ao mais novo (a mesma ordem da barra de status). */
+  function esperando() {
+    if (est.filtro !== 'todos' && est.filtro !== 'esperando') return []
+    return visiveis()
+      .filter((c) => c.estado === 'esperando')
+      .sort((a, b) => (a.desde || 0) - (b.desde || 0))
   }
 
   function contar() {
@@ -129,7 +153,7 @@
 
   async function abrir(c) {
     try {
-      await pedir('chats.abrir', { workspaceId: c.workspaceId })
+      await pedir('chats.abrir', { workspaceId: c.workspaceId, terminalId: c.terminalId ?? null })
     } catch (e) {
       est.erro = t('chErroAbrir', e?.message || String(e))
       desenhar()
@@ -148,27 +172,125 @@
     )
   }
 
-  function grupo(g) {
-    const fechado = est.fechados.has(g.pasta)
+  const ESTRELA = 'm12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z'
+  function estrela(cheia) {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    s.setAttribute('viewBox', '0 0 24 24')
+    s.setAttribute('aria-hidden', 'true')
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+    p.setAttribute('d', ESTRELA)
+    p.setAttribute('fill', cheia ? 'currentColor' : 'none')
+    p.setAttribute('stroke', 'currentColor')
+    p.setAttribute('stroke-width', '2')
+    p.setAttribute('stroke-linejoin', 'round')
+    s.append(p)
+    return s
+  }
+
+  function alternarFixada(pasta) {
+    if (est.fixadas.has(pasta)) est.fixadas.delete(pasta)
+    else est.fixadas.add(pasta)
+    guardar('painel.chatsFixadas', est.fixadas)
+    desenhar()
+  }
+
+  /** Faixa do topo: cada chat que espera você, com o fim da resposta; um clique vai ao terminal dele. */
+  function faixaEsperando(lista) {
+    if (!lista.length) return null
+    const podeAbrir = est.dados?.podeAbrir
     return el(
       'div',
-      { class: `ch-grupo${fechado ? ' fechado' : ''}` },
+      { class: 'ch-faixa' },
+      el('div', { class: 'ch-faixa-cab' }, el('i', { class: 'ch-st esperando' }), t('chEsperando'), el('span', { class: 'num' }, lista.length)),
+      lista.map((c) =>
+        el(
+          'button',
+          { class: 'ch-esp', disabled: !podeAbrir, title: podeAbrir ? `${t('chAbrir')}: ${c.ws.nome}` : c.ws.nome, onclick: () => abrir(c) },
+          el(
+            'div',
+            { class: 'ch-esp-cab' },
+            el('b', {}, c.ws.pasta),
+            el('span', { class: 'ch-sub' }, c.titulo || (c.ws.tipo === 'worktree' ? c.ws.branch || c.ws.nome : '')),
+            el('span', { class: 'ch-esp-tempo num' }, fmtHa(c.desde))
+          ),
+          c.resposta && el('div', { class: 'ch-esp-resp' }, c.resposta)
+        )
+      )
+    )
+  }
+
+  /** Atalhos das pastas fixadas: um clique mostra só aquela pasta, outro volta para todas. */
+  function atalhosFixadas() {
+    const d = est.dados
+    if (!d || !est.fixadas.size) return null
+    const porPasta = new Map()
+    for (const c of d.chats) {
+      const ws = d.workspaces.find((w) => w.id === c.workspaceId)
+      if (!ws || !est.fixadas.has(ws.pasta)) continue
+      const n = porPasta.get(ws.pasta) ?? { total: 0, esperando: 0 }
+      n.total++
+      if (c.estado === 'esperando') n.esperando++
+      porPasta.set(ws.pasta, n)
+    }
+    if (!porPasta.size) return null
+    return el(
+      'div',
+      { class: 'ch-fixadas', role: 'group', 'aria-label': t('chFixadas') },
+      [...porPasta.entries()]
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([pasta, n]) =>
+          el(
+            'button',
+            {
+              class: est.pasta === pasta ? 'on' : '',
+              'aria-pressed': String(est.pasta === pasta),
+              title: est.pasta === pasta ? t('chTodasPastas') : t('chSoPasta', pasta),
+              onclick: () => {
+                est.pasta = est.pasta === pasta ? null : pasta
+                desenhar()
+              }
+            },
+            estrela(true),
+            pasta,
+            el('span', { class: 'num' }, n.total),
+            n.esperando ? el('i', { style: `background:${COR.esperando}` }) : null
+          )
+        )
+    )
+  }
+
+  function grupo(g) {
+    const forcado = !!est.pasta || !!est.busca.trim() || est.filtro !== 'todos'
+    const aberto = forcado || est.abertos.has(g.pasta)
+    const fixada = est.fixadas.has(g.pasta)
+    return el(
+      'div',
+      { class: `ch-grupo${aberto ? '' : ' fechado'}` },
       el(
-        'button',
-        {
-          class: 'ch-cab',
-          'aria-expanded': String(!fechado),
-          onclick: () => {
-            if (fechado) est.fechados.delete(g.pasta)
-            else est.fechados.add(g.pasta)
-            guardarFechados()
-            desenhar()
-          }
-        },
-        el('span', { class: 'seta' }, '▼'),
-        el('span', { class: 'nome' }, g.pasta),
-        el('span', { class: 'ch-pontos' }, g.chats.map((c) => el('i', { style: `background:${COR[c.estado]}` }))),
-        el('span', { class: 'cnt num' }, g.chats.length)
+        'div',
+        { class: 'ch-cab-linha' },
+        el(
+          'button',
+          {
+            class: 'ch-cab',
+            'aria-expanded': String(aberto),
+            onclick: () => {
+              if (est.abertos.has(g.pasta)) est.abertos.delete(g.pasta)
+              else est.abertos.add(g.pasta)
+              guardar('painel.chatsAbertos', est.abertos)
+              desenhar()
+            }
+          },
+          el('span', { class: 'seta' }, '▼'),
+          el('span', { class: 'nome' }, g.pasta),
+          el('span', { class: 'ch-pontos' }, g.chats.map((c) => el('i', { style: `background:${COR[c.estado]}` }))),
+          el('span', { class: 'cnt num' }, g.chats.length)
+        ),
+        el(
+          'button',
+          { class: `ch-fixar${fixada ? ' on' : ''}`, 'aria-pressed': String(fixada), 'aria-label': t(fixada ? 'chDesafixar' : 'chFixar'), title: t(fixada ? 'chDesafixar' : 'chFixar'), onclick: () => alternarFixada(g.pasta) },
+          estrela(fixada)
+        )
       ),
       el('div', { class: 'ch-itens' }, g.chats.map(item))
     )
@@ -187,9 +309,11 @@
       $('chNota').textContent = ''
       return
     }
+    if (est.pasta && (!est.fixadas.has(est.pasta) || !est.dados.workspaces.some((w) => w.pasta === est.pasta))) est.pasta = null
     const gs = grupos()
-    if (!gs.length) lista.replaceChildren(el('div', { class: 'ch-vazio' }, est.dados.chats.length ? t('chNenhumFiltro') : t('chNenhum')))
-    else lista.replaceChildren(...gs.map(grupo))
+    const topo = [faixaEsperando(esperando()), atalhosFixadas()].filter(Boolean)
+    if (!gs.length) lista.replaceChildren(...topo, el('div', { class: 'ch-vazio' }, est.dados.chats.length ? t('chNenhumFiltro') : t('chNenhum')))
+    else lista.replaceChildren(...topo, ...gs.map(grupo))
     const pastas = new Set(est.dados.workspaces.map((w) => w.pasta)).size
     $('chNota').textContent = est.dados.chats.length ? t('chNota', est.dados.chats.length, pastas, est.dados.semChat) : ''
   }
