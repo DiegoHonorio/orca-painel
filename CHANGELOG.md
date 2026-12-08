@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1 — 2026-12-08
+
+- Add the missing agent-usage screenshot required by the plugin catalog; refresh cover and screenshots.
+
 ## 0.8.0 — 2026-12-07
 
 - Chats tab: add a *Waiting for you* strip at the top with the end of each agent's reply, read from its terminal (`terminal:read`).

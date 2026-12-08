@@ -3,7 +3,7 @@
   "manifestVersion": 2,
   "id": "painel-trabalho",
   "name": "Painel de Trabalho",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Track Claude Code, Codex, Gemini CLI and Cursor CLI by day, week and month. Agent filters, activity, reported tokens, partial cost estimates, commits, pomodoro and tasks, plus open chats and a light system view. Everything stays on your machine. English, Português, Español, 中文.",
   "license": "MIT",
   "author": {

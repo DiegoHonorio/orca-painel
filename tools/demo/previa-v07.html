@@ -284,6 +284,30 @@ section[hidden] { display: none; }
 .ch-tt { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ch-sub { font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ch-tempo { font-size: 11px; color: var(--mut); white-space: nowrap; }
+.ch-cab-linha { display: flex; align-items: center; gap: 2px; }
+.ch-cab-linha .ch-cab { flex: 1; min-width: 0; }
+.ch-fixar { border: 0; background: transparent; color: var(--dim); width: 26px; height: 26px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; flex: none; opacity: 0; }
+.ch-fixar svg { width: 13px; height: 13px; }
+.ch-cab-linha:hover .ch-fixar, .ch-fixar:focus-visible, .ch-fixar.on { opacity: 1; }
+.ch-fixar:hover { background: var(--card); color: var(--fg); }
+.ch-fixar.on { color: var(--warn); }
+.ch-faixa { display: grid; gap: 6px; padding: 0 6px 10px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.ch-faixa-cab { display: flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--warn); padding: 2px 0; }
+.ch-faixa-cab .num { margin-left: auto; letter-spacing: 0; }
+.ch-esp { display: grid; gap: 4px; width: 100%; text-align: left; background: #1f1c18; border: 1px solid #4a3a26; border-radius: 9px; padding: 8px 10px; }
+.ch-esp:hover:not(:disabled) { border-color: var(--warn); }
+.ch-esp:disabled { cursor: default; opacity: 1; }
+.ch-esp-cab { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
+.ch-esp-cab b { font-weight: 600; font-size: 12.5px; white-space: nowrap; }
+.ch-esp-cab .ch-sub { flex: 1; min-width: 0; }
+.ch-esp-tempo { font-size: 11px; color: var(--warn); white-space: nowrap; }
+.ch-esp-resp { font-size: 12px; color: #c4c8d0; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.ch-fixadas { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 6px 8px; }
+.ch-fixadas button { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; border: 1px solid var(--line); background: var(--card); color: var(--fg); border-radius: 999px; padding: 3px 9px; }
+.ch-fixadas button svg { width: 11px; height: 11px; color: var(--warn); }
+.ch-fixadas button .num { color: var(--mut); }
+.ch-fixadas button i { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+.ch-fixadas button.on { border-color: var(--acc); background: var(--card2); }
 
 body{max-width:480px;margin:auto}html{background:#101217}</style>
   </head>
@@ -495,6 +519,7 @@ body{max-width:480px;margin:auto}html{background:#101217}</style>
     lendoSistema: 'Lendo…', erroSistema: (e) => `Não consegui ler o sistema: ${e}`,
     chats: 'Chats', chTodos: 'Todos', chEsperando: 'Esperando você', chEsperandoCurto: 'Esperando', chTrabalhando: 'Trabalhando', chConcluido: 'Concluído', chConcluidos: 'Concluídos', chAberto: 'Aberto',
     chBuscar: 'Buscar pasta, branch ou título', chSemTitulo: '(sem título)', chNenhum: 'Nenhum chat aberto nos terminais do Orca.', chNenhumFiltro: 'Nenhum chat com esse filtro.',
+    chFixadas: 'Pastas fixadas', chFixar: 'Fixar pasta no topo', chDesafixar: 'Desafixar pasta', chSoPasta: (p) => `Mostrar só ${p}`, chTodasPastas: 'Mostrar todas as pastas',
     chAbrir: 'Abrir no Orca', chErro: (e) => `Não consegui ler os chats: ${e}`, chErroAbrir: (e) => `Não consegui abrir: ${e}`,
     chNota: (c, p, s) => `${c} ${c === 1 ? 'chat' : 'chats'} em ${p} ${p === 1 ? 'pasta' : 'pastas'}${s ? ` · ${s} ${s === 1 ? 'pasta sem chat oculta' : 'pastas sem chat ocultas'}` : ''}`
   }
@@ -540,6 +565,7 @@ body{max-width:480px;margin:auto}html{background:#101217}</style>
     lendoSistema: 'Reading…', erroSistema: (e) => `Couldn’t read the system: ${e}`,
     chats: 'Chats', chTodos: 'All', chEsperando: 'Waiting for you', chEsperandoCurto: 'Waiting', chTrabalhando: 'Working', chConcluido: 'Done', chConcluidos: 'Done', chAberto: 'Open',
     chBuscar: 'Search folder, branch or title', chSemTitulo: '(untitled)', chNenhum: 'No chats open in Orca’s terminals.', chNenhumFiltro: 'No chats match this filter.',
+    chFixadas: 'Pinned folders', chFixar: 'Pin folder to the top', chDesafixar: 'Unpin folder', chSoPasta: (p) => `Show only ${p}`, chTodasPastas: 'Show all folders',
     chAbrir: 'Open in Orca', chErro: (e) => `Couldn’t read the chats: ${e}`, chErroAbrir: (e) => `Couldn’t open it: ${e}`,
     chNota: (c, p, s) => `${c} ${c === 1 ? 'chat' : 'chats'} in ${p} ${p === 1 ? 'folder' : 'folders'}${s ? ` · ${s} ${s === 1 ? 'folder' : 'folders'} without chats hidden` : ''}`
   }
@@ -585,6 +611,7 @@ body{max-width:480px;margin:auto}html{background:#101217}</style>
     lendoSistema: 'Leyendo…', erroSistema: (e) => `No pude leer el sistema: ${e}`,
     chats: 'Chats', chTodos: 'Todos', chEsperando: 'Esperándote', chEsperandoCurto: 'Esperando', chTrabalhando: 'Trabajando', chConcluido: 'Terminado', chConcluidos: 'Terminados', chAberto: 'Abierto',
     chBuscar: 'Buscar carpeta, rama o título', chSemTitulo: '(sin título)', chNenhum: 'No hay chats abiertos en las terminales de Orca.', chNenhumFiltro: 'Ningún chat con este filtro.',
+    chFixadas: 'Carpetas fijadas', chFixar: 'Fijar carpeta arriba', chDesafixar: 'Desfijar carpeta', chSoPasta: (p) => `Mostrar solo ${p}`, chTodasPastas: 'Mostrar todas las carpetas',
     chAbrir: 'Abrir en Orca', chErro: (e) => `No pude leer los chats: ${e}`, chErroAbrir: (e) => `No pude abrirlo: ${e}`,
     chNota: (c, p, s) => `${c} ${c === 1 ? 'chat' : 'chats'} en ${p} ${p === 1 ? 'carpeta' : 'carpetas'}${s ? ` · ${s} ${s === 1 ? 'carpeta sin chats oculta' : 'carpetas sin chats ocultas'}` : ''}`
   }
@@ -630,6 +657,7 @@ body{max-width:480px;margin:auto}html{background:#101217}</style>
     lendoSistema: '读取中…', erroSistema: (e) => `无法读取系统信息：${e}`,
     chats: '对话', chTodos: '全部', chEsperando: '等待你处理', chEsperandoCurto: '等待中', chTrabalhando: '运行中', chConcluido: '已完成', chConcluidos: '已完成', chAberto: '已打开',
     chBuscar: '搜索文件夹、分支或标题', chSemTitulo: '（无标题）', chNenhum: 'Orca 终端中没有打开的对话。', chNenhumFiltro: '没有符合筛选条件的对话。',
+    chFixadas: '已固定的文件夹', chFixar: '将文件夹固定在顶部', chDesafixar: '取消固定文件夹', chSoPasta: (p) => `只显示 ${p}`, chTodasPastas: '显示所有文件夹',
     chAbrir: '在 Orca 中打开', chErro: (e) => `无法读取对话：${e}`, chErroAbrir: (e) => `无法打开：${e}`,
     chNota: (c, p, s) => `${p} 个文件夹中有 ${c} 个对话${s ? ` · 已隐藏 ${s} 个无对话的文件夹` : ''}`
   }
@@ -892,6 +920,11 @@ body{max-width:480px;margin:auto}html{background:#101217}</style>
         const botao = [...document.querySelectorAll('#filtroIA button')].find((b) => b.textContent === nomes[ferramenta])
         botao?.click()
       }, 100)
+      const ancora = q.get('ancora')
+      if (ancora && ['usoIA', 'kpis'].includes(ancora)) setTimeout(() => {
+        const alvo = document.getElementById(ancora)
+        if (alvo) window.scrollTo(0, alvo.getBoundingClientRect().top + window.scrollY - 60)
+      }, 250)
     }, 50)
   })
 })()
@@ -2021,11 +2054,23 @@ body{max-width:480px;margin:auto}html{background:#101217}</style>
   const COR = { esperando: 'var(--warn)', trabalhando: 'var(--acc)', concluido: 'var(--ok)', aberto: 'var(--dim)' }
   const ROTULO = { esperando: 'chEsperando', trabalhando: 'chTrabalhando', concluido: 'chConcluido', aberto: 'chAberto' }
 
-  const est = { visao: 'trabalho', dados: null, erro: null, filtro: 'todos', busca: '', fechados: new Set(), timer: null, lendo: false }
-  try {
-    est.fechados = new Set(JSON.parse(localStorage.getItem('painel.chatsFechados') || '[]'))
-  } catch {
-    // sem armazenamento
+  // Pastas começam recolhidas: quem espera você aparece na faixa do topo, e as fixadas em atalhos.
+  const est = { visao: 'trabalho', dados: null, erro: null, filtro: 'todos', busca: '', pasta: null, abertos: carregar('painel.chatsAbertos'), fixadas: carregar('painel.chatsFixadas'), timer: null, lendo: false }
+
+  function carregar(chave) {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(chave) || '[]'))
+    } catch {
+      return new Set()
+    }
+  }
+
+  function guardar(chave, conjunto) {
+    try {
+      localStorage.setItem(chave, JSON.stringify([...conjunto]))
+    } catch {
+      // sem armazenamento
+    }
   }
 
   function el(tag, attrs = {}, ...filhos) {
@@ -2059,37 +2104,49 @@ body{max-width:480px;margin:auto}html{background:#101217}</style>
     return orca.plugin.request(nome, entrada, { timeoutMs: 15000 })
   }
 
-  function guardarFechados() {
-    try {
-      localStorage.setItem('painel.chatsFechados', JSON.stringify([...est.fechados]))
-    } catch {
-      // sem armazenamento
-    }
-  }
-
   // ---------- montagem ----------
 
-  /** Grupos por pasta com os chats já filtrados e ordenados; a pasta mais urgente primeiro. */
-  function grupos() {
+  /** Chats com o workspace junto, só os que passam na busca e no atalho de pasta. */
+  function visiveis() {
     const d = est.dados
     if (!d) return []
     const porWs = new Map(d.workspaces.map((w) => [w.id, w]))
     const q = est.busca.trim().toLowerCase()
-    const mapa = new Map()
+    const lista = []
     for (const c of d.chats) {
       const ws = porWs.get(c.workspaceId)
       if (!ws) continue
-      if (est.filtro !== 'todos' && c.estado !== est.filtro) continue
+      if (est.pasta && ws.pasta !== est.pasta) continue
       const texto = `${ws.pasta} ${ws.nome} ${ws.branch || ''} ${c.titulo || ''}`.toLowerCase()
       if (q && !texto.includes(q)) continue
+      lista.push({ ...c, ws })
+    }
+    return lista
+  }
+
+  /** Grupos por pasta com os chats já filtrados e ordenados; fixadas primeiro, depois a mais urgente. */
+  function grupos() {
+    const mapa = new Map()
+    for (const c of visiveis()) {
+      const ws = c.ws
+      if (est.filtro !== 'todos' && c.estado !== est.filtro) continue
       const g = mapa.get(ws.pasta) ?? { pasta: ws.pasta, chats: [] }
-      g.chats.push({ ...c, ws })
+      g.chats.push(c)
       mapa.set(ws.pasta, g)
     }
     const ordem = (a, b) => PESO[a.estado] - PESO[b.estado] || (b.desde || 0) - (a.desde || 0)
+    const fixa = (g) => (est.fixadas.has(g.pasta) ? 0 : 1)
     const lista = [...mapa.values()]
     for (const g of lista) g.chats.sort(ordem)
-    return lista.sort((a, b) => ordem(a.chats[0], b.chats[0]) || a.pasta.localeCompare(b.pasta))
+    return lista.sort((a, b) => fixa(a) - fixa(b) || ordem(a.chats[0], b.chats[0]) || a.pasta.localeCompare(b.pasta))
+  }
+
+  /** Quem espera você, do que espera há mais tempo ao mais novo (a mesma ordem da barra de status). */
+  function esperando() {
+    if (est.filtro !== 'todos' && est.filtro !== 'esperando') return []
+    return visiveis()
+      .filter((c) => c.estado === 'esperando')
+      .sort((a, b) => (a.desde || 0) - (b.desde || 0))
   }
 
   function contar() {
@@ -2139,7 +2196,7 @@ body{max-width:480px;margin:auto}html{background:#101217}</style>
 
   async function abrir(c) {
     try {
-      await pedir('chats.abrir', { workspaceId: c.workspaceId })
+      await pedir('chats.abrir', { workspaceId: c.workspaceId, terminalId: c.terminalId ?? null })
     } catch (e) {
       est.erro = t('chErroAbrir', e?.message || String(e))
       desenhar()
@@ -2158,27 +2215,125 @@ body{max-width:480px;margin:auto}html{background:#101217}</style>
     )
   }
 
-  function grupo(g) {
-    const fechado = est.fechados.has(g.pasta)
+  const ESTRELA = 'm12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z'
+  function estrela(cheia) {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    s.setAttribute('viewBox', '0 0 24 24')
+    s.setAttribute('aria-hidden', 'true')
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+    p.setAttribute('d', ESTRELA)
+    p.setAttribute('fill', cheia ? 'currentColor' : 'none')
+    p.setAttribute('stroke', 'currentColor')
+    p.setAttribute('stroke-width', '2')
+    p.setAttribute('stroke-linejoin', 'round')
+    s.append(p)
+    return s
+  }
+
+  function alternarFixada(pasta) {
+    if (est.fixadas.has(pasta)) est.fixadas.delete(pasta)
+    else est.fixadas.add(pasta)
+    guardar('painel.chatsFixadas', est.fixadas)
+    desenhar()
+  }
+
+  /** Faixa do topo: cada chat que espera você, com o fim da resposta; um clique vai ao terminal dele. */
+  function faixaEsperando(lista) {
+    if (!lista.length) return null
+    const podeAbrir = est.dados?.podeAbrir
     return el(
       'div',
-      { class: `ch-grupo${fechado ? ' fechado' : ''}` },
+      { class: 'ch-faixa' },
+      el('div', { class: 'ch-faixa-cab' }, el('i', { class: 'ch-st esperando' }), t('chEsperando'), el('span', { class: 'num' }, lista.length)),
+      lista.map((c) =>
+        el(
+          'button',
+          { class: 'ch-esp', disabled: !podeAbrir, title: podeAbrir ? `${t('chAbrir')}: ${c.ws.nome}` : c.ws.nome, onclick: () => abrir(c) },
+          el(
+            'div',
+            { class: 'ch-esp-cab' },
+            el('b', {}, c.ws.pasta),
+            el('span', { class: 'ch-sub' }, c.titulo || (c.ws.tipo === 'worktree' ? c.ws.branch || c.ws.nome : '')),
+            el('span', { class: 'ch-esp-tempo num' }, fmtHa(c.desde))
+          ),
+          c.resposta && el('div', { class: 'ch-esp-resp' }, c.resposta)
+        )
+      )
+    )
+  }
+
+  /** Atalhos das pastas fixadas: um clique mostra só aquela pasta, outro volta para todas. */
+  function atalhosFixadas() {
+    const d = est.dados
+    if (!d || !est.fixadas.size) return null
+    const porPasta = new Map()
+    for (const c of d.chats) {
+      const ws = d.workspaces.find((w) => w.id === c.workspaceId)
+      if (!ws || !est.fixadas.has(ws.pasta)) continue
+      const n = porPasta.get(ws.pasta) ?? { total: 0, esperando: 0 }
+      n.total++
+      if (c.estado === 'esperando') n.esperando++
+      porPasta.set(ws.pasta, n)
+    }
+    if (!porPasta.size) return null
+    return el(
+      'div',
+      { class: 'ch-fixadas', role: 'group', 'aria-label': t('chFixadas') },
+      [...porPasta.entries()]
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([pasta, n]) =>
+          el(
+            'button',
+            {
+              class: est.pasta === pasta ? 'on' : '',
+              'aria-pressed': String(est.pasta === pasta),
+              title: est.pasta === pasta ? t('chTodasPastas') : t('chSoPasta', pasta),
+              onclick: () => {
+                est.pasta = est.pasta === pasta ? null : pasta
+                desenhar()
+              }
+            },
+            estrela(true),
+            pasta,
+            el('span', { class: 'num' }, n.total),
+            n.esperando ? el('i', { style: `background:${COR.esperando}` }) : null
+          )
+        )
+    )
+  }
+
+  function grupo(g) {
+    const forcado = !!est.pasta || !!est.busca.trim() || est.filtro !== 'todos'
+    const aberto = forcado || est.abertos.has(g.pasta)
+    const fixada = est.fixadas.has(g.pasta)
+    return el(
+      'div',
+      { class: `ch-grupo${aberto ? '' : ' fechado'}` },
       el(
-        'button',
-        {
-          class: 'ch-cab',
-          'aria-expanded': String(!fechado),
-          onclick: () => {
-            if (fechado) est.fechados.delete(g.pasta)
-            else est.fechados.add(g.pasta)
-            guardarFechados()
-            desenhar()
-          }
-        },
-        el('span', { class: 'seta' }, '▼'),
-        el('span', { class: 'nome' }, g.pasta),
-        el('span', { class: 'ch-pontos' }, g.chats.map((c) => el('i', { style: `background:${COR[c.estado]}` }))),
-        el('span', { class: 'cnt num' }, g.chats.length)
+        'div',
+        { class: 'ch-cab-linha' },
+        el(
+          'button',
+          {
+            class: 'ch-cab',
+            'aria-expanded': String(aberto),
+            onclick: () => {
+              if (est.abertos.has(g.pasta)) est.abertos.delete(g.pasta)
+              else est.abertos.add(g.pasta)
+              guardar('painel.chatsAbertos', est.abertos)
+              desenhar()
+            }
+          },
+          el('span', { class: 'seta' }, '▼'),
+          el('span', { class: 'nome' }, g.pasta),
+          el('span', { class: 'ch-pontos' }, g.chats.map((c) => el('i', { style: `background:${COR[c.estado]}` }))),
+          el('span', { class: 'cnt num' }, g.chats.length)
+        ),
+        el(
+          'button',
+          { class: `ch-fixar${fixada ? ' on' : ''}`, 'aria-pressed': String(fixada), 'aria-label': t(fixada ? 'chDesafixar' : 'chFixar'), title: t(fixada ? 'chDesafixar' : 'chFixar'), onclick: () => alternarFixada(g.pasta) },
+          estrela(fixada)
+        )
       ),
       el('div', { class: 'ch-itens' }, g.chats.map(item))
     )
@@ -2197,9 +2352,11 @@ body{max-width:480px;margin:auto}html{background:#101217}</style>
       $('chNota').textContent = ''
       return
     }
+    if (est.pasta && (!est.fixadas.has(est.pasta) || !est.dados.workspaces.some((w) => w.pasta === est.pasta))) est.pasta = null
     const gs = grupos()
-    if (!gs.length) lista.replaceChildren(el('div', { class: 'ch-vazio' }, est.dados.chats.length ? t('chNenhumFiltro') : t('chNenhum')))
-    else lista.replaceChildren(...gs.map(grupo))
+    const topo = [faixaEsperando(esperando()), atalhosFixadas()].filter(Boolean)
+    if (!gs.length) lista.replaceChildren(...topo, el('div', { class: 'ch-vazio' }, est.dados.chats.length ? t('chNenhumFiltro') : t('chNenhum')))
+    else lista.replaceChildren(...topo, ...gs.map(grupo))
     const pastas = new Set(est.dados.workspaces.map((w) => w.pasta)).size
     $('chNota').textContent = est.dados.chats.length ? t('chNota', est.dados.chats.length, pastas, est.dados.semChat) : ''
   }
